@@ -1,0 +1,2 @@
+# Unofficial-Internal-Warehouse-Management-System
+PL: System magazynowy z czatami działów, bazą SQL, własnym pulpitem i panelem admina. Stworzyłem go w pracy; jest tam używany nieoficjalnie. Mam zgodę na użycie w CV. Tu rozwijam wersję.  EN: Warehouse system with team chats, SQL, custom dashboards and admin tools. Built and used unofficially at work; cleared for CV use. This is my revised version.
