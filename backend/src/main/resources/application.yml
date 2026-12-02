@@ -19,23 +19,16 @@ spring:
     locations: classpath:db/sqlserver
     user: ${MIGRATION_USER:${DATABASE_USER:uiwms_app}}
     password: ${MIGRATION_PASSWORD:${DATABASE_PASSWORD}}
-app:
-  chat:
-    upload-dir: ${CHAT_UPLOAD_DIR:.local/uploads/chat}
-    cleanup-delay-ms: ${CHAT_CLEANUP_DELAY_MS:600000}
-    cleanup-initial-delay-ms: ${CHAT_CLEANUP_INITIAL_DELAY_MS:60000}
-  bootstrap:
-    enabled: ${APP_BOOTSTRAP_ENABLED:false}
+  security:
+    user:
+      name: ${APP_ADMIN_USERNAME:admin}
+      password: ${APP_ADMIN_PASSWORD}
+      roles: ADMIN
+  web:
+    error:
+      include-message: never
 server:
   port: 8080
-  servlet:
-    session:
-      timeout: 30m
-      cookie:
-        http-only: true
-        same-site: lax
-  error:
-    include-message: never
 management:
   endpoints:
     web:

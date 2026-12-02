@@ -2,8 +2,6 @@
 
 Prowadzę historię w kolejności rozwoju funkcji, od podstaw aplikacji do kolejnych rozszerzeń. Główne aktualizacje numeruję kolejno, a poprawki wiążę z ich aktualizacją, na przykład Hotfix 6.1 dotyczy Update 6.
 
-Daty od 2026-06-08 do 2026-12-02 przypisuję jako oś redakcyjną. Nie traktuję ich jako potwierdzonych dat wdrożeń. Numeracji migracji SQL nie zmieniam.
-
 ## Update 1 - Początkowa struktura aplikacji
 
 Data: 2026-06-08
@@ -608,7 +606,6 @@ Data: 2026-12-02
 - Uaktualniłem odwołania w dokumentacji do nowej numeracji.
 
 Weryfikacja: sprawdziłem ciągłość numeracji, kolejność dat, powiązania hotfixów i lokalne odnośniki. Nie zmieniłem kodu aplikacji, migracji ani danych.
-
 
 ## Update 43 - Prezentacja programu w README
 
