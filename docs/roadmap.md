@@ -26,7 +26,7 @@ Nie oznaczam żadnej z poniższych pozycji jako będącej w realizacji. Zależno
 | ID | Co planuję | Priorytet | Status | Najważniejsze zależności |
 | --- | --- | --- | --- | --- |
 | R01 | Przygotuję kopie zapasowe i odtwarzanie | P0 | Do zaprojektowania | Korzystam z SQL Server, wolumenu załączników i prywatnej konfiguracji. |
-| R02 | Przygotuję CI, HTTPS i monitoring wdrożenia | P0 | Do zaprojektowania | Wykorzystam istniejące testy i Docker Compose; szersze wdrożenie uzależnię od R01. |
+| R02 | Przygotuję HTTPS, monitoring i bezpieczne aktualizacje | P0 | Do zaprojektowania | Wykorzystam skonfigurowane CI i Docker Compose; szersze wdrożenie uzależnię od R01. |
 | R03 | Dodam kontrolowane zakończenie dostępu pracownika | P1 | Do zaprojektowania | Wykorzystam konta, zatrudnienie, wydania, zamówienia i kalendarz. |
 | R04 | Dodam inwentaryzację i zatwierdzane korekty | P1 | Do zaprojektowania | Oprę się na stanach, lokalizacjach, jednostkach i historii ruchów. |
 | R05 | Dodam przesunięcia między magazynami | P1 | Do zaprojektowania | Wykorzystam lokalizacje, dokumenty, ruchy i identyfikatory urządzeń. |
@@ -60,13 +60,13 @@ Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mog�
 - **Zakres:** Przygotuję harmonogram, retencję, kontrolę dostępu do kopii oraz sygnalizowanie błędów.
 - **Warunki ukończenia:** Automatycznie tworzę kopię bazy i potrzebnych plików. Odtwarzam je w oddzielnym środowisku i potwierdzam zgodność dokumentów, stanów, wydań i załączników. Zapisuję instrukcję odtworzenia oraz wynik próby. Kopii i haseł nie umieszczam w repozytorium.
 
-### R02. CI, HTTPS i monitoring wdrożenia
+### R02. HTTPS, monitoring i bezpieczne aktualizacje
 
 - **Priorytet:** P0.
 - **Status:** Do zaprojektowania.
 - **Zależności:** Wykorzystam obecne testy, obrazy aplikacji i Nginx. Szersze wdrożenie uzależnię od sprawdzonego odtworzenia R01.
-- **Zakres:** Przygotuję automatyczne sprawdzanie zmian, sposób aktualizacji, HTTPS, kontrolę dostępności i raportowanie błędów.
-- **Warunki ukończenia:** W CI wykonuję kompilację i uzgodniony zestaw testów w izolowanej bazie. Sprawdzam brak sekretów w plikach przeznaczonych do publikacji. Dokumentuję aktualizację i powrót do poprzedniego obrazu, uwzględniając zgodność migracji. Sprawdzam HTTPS, bezpieczne ustawienia sesji i reakcję monitoringu na niedostępność aplikacji, bazy oraz błąd kopii.
+- **Zakres:** Przygotuję sposób aktualizacji, HTTPS, kontrolę dostępności i raportowanie błędów. Budowanie i podstawowe testy CI skonfigurowałem już w [.github/workflows/ci.yml](../.github/workflows/ci.yml); wynik zdalny potwierdzę po wysłaniu konfiguracji.
+- **Warunki ukończenia:** Potwierdzam wynik CI na GitHub i rozszerzam sprawdzanie o uzgodnione scenariusze HTTP na izolowanej bazie. Sprawdzam brak sekretów w plikach przeznaczonych do publikacji. Dokumentuję aktualizację i powrót do poprzedniego obrazu, uwzględniając zgodność migracji. Sprawdzam HTTPS, bezpieczne ustawienia sesji i reakcję monitoringu na niedostępność aplikacji, bazy oraz błąd kopii.
 
 ### R03. Kontrolowane zakończenie dostępu pracownika
 
