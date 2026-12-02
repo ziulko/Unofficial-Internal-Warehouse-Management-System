@@ -225,6 +225,8 @@ I maintain integration scenarios in database/sqlserver/tests. I run them against
 
 For the README screenshots, I use the same working modules with fictional data. I do not include passwords or real employee data in the images.
 
+I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I build the backend and frontend and check migrations and SQL tests on a disposable SQL Server. I configure [Dependabot](.github/dependabot.yml) to propose weekly dependency updates. I describe the scope, local execution and limitations in the [CI guide](docs/ci.md), written in Polish. The remote checks can start after I push these files to GitHub.
+
 ## How I keep private files separate
 
 I include only the reviewed .env.example template with placeholder values. I keep real passwords and configuration locally. My [.gitignore](.gitignore) excludes environment files, .local data, raw artifacts, database backups, exports, user uploads, private keys and certificates.
@@ -235,7 +237,7 @@ I keep only reviewed demonstration screenshots in docs/images. My tests use demo
 
 I keep unfinished work in the [roadmap with priorities, statuses, dependencies and completion criteria](docs/roadmap.md), currently written in Polish. I record completed changes separately in [Update.md](Update.md).
 
-Before wider deployment, I will prepare backups with a verified restore procedure, CI, HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
+Before wider deployment, I will prepare backups with a verified restore procedure, HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
 
 I will then complete calendar invitation responses and expand tool servicing, projects and costs, reports and email delivery. I leave QR codes, mobile workflows, WebSocket/STOMP, time tracking and OCR for later stages, following the dependencies in the roadmap.
 

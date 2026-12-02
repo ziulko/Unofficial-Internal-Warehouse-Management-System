@@ -673,3 +673,15 @@ Data: 2026-12-02
 - Zachowałem odrębne licencje zależności i uaktualniłem informację o wyborze licencji w raporcie kontroli publikacji.
 
 Weryfikacja: sprawdziłem treść pliku, oznaczenie autora, odnośniki i spójność obu README. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+
+## Update 48 - GitHub Actions i Dependabot
+
+Data: 2026-12-02
+
+- Skonfigurowałem budowanie i testy backendu Java 25, budowanie frontendu Node.js 24 oraz migracje i testy SQL w GitHub Actions.
+- Dodałem tymczasowy SQL Server z losowym hasłem, bez portu hosta i bez dostępu do głównej bazy.
+- Dostosowałem stary scenariusz SQL do obecnej kontroli zatrudnienia i uprawnień, w tym ograniczonego administratora.
+- Dodałem cotygodniowe propozycje aktualizacji Maven, npm, obrazów Docker i GitHub Actions przez Dependabota.
+- Uzupełniłem oba README, instrukcję CI i pozostały zakres przygotowania wdrożenia w roadmapie.
+
+Weryfikacja: lokalnie potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu, wszystkie 33 migracje, walidację Flyway, oba scenariusze SQL, kontrolę workflow przez actionlint oraz walidację konfiguracji Dependabota względem schematu JSON. Zdalne wykonanie potwierdzę dopiero po wysłaniu konfiguracji. Nie utworzyłem commita, release ani nie wysłałem zmian na GitHub.

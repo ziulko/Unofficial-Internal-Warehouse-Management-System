@@ -223,6 +223,8 @@ Scenariusze integracyjne utrzymuję w database/sqlserver/tests. Uruchamiam je na
 
 Do ilustracji README używam tych samych działających modułów z fikcyjnymi danymi. Nie umieszczam w zrzutach haseł ani danych rzeczywistych pracowników.
 
+Automatyczne sprawdzanie zmian konfiguruję w [GitHub Actions](.github/workflows/ci.yml): buduję backend i frontend oraz sprawdzam migracje i testy SQL na tymczasowym SQL Server. [Dependabot](.github/dependabot.yml) raz w tygodniu proponuje aktualizacje zależności. Zakres, lokalne uruchomienie i ograniczenia opisuję w [instrukcji CI](docs/ci.md). Konfigurację zdalną uruchomię po wysłaniu tych plików do GitHub.
+
 ## Jak oddzielam prywatne pliki
 
 Do repozytorium dodaję tylko przykład .env.example z wartościami zastępczymi. Rzeczywiste hasła i konfigurację utrzymuję lokalnie. Regułami [.gitignore](.gitignore) wykluczam pliki środowiska, dane w .local, surowe artefakty, kopie baz, eksporty, pliki przesłane przez użytkowników oraz prywatne klucze i certyfikaty.
@@ -233,7 +235,7 @@ W docs/images przechowuję wyłącznie sprawdzone zrzuty na fikcyjnych danych. W
 
 Niewykonane prace utrzymuję w [roadmapie z priorytetami, statusami, zależnościami i warunkami ukończenia](docs/roadmap.md). Wdrożone zmiany zapisuję osobno w [Update.md](Update.md).
 
-Przed szerszym wdrożeniem przygotuję kopie zapasowe z próbą odtworzenia oraz CI, HTTPS i monitoring. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
+Przed szerszym wdrożeniem przygotuję kopie zapasowe z próbą odtworzenia oraz HTTPS i monitoring. Automatyczne budowanie i podstawowe testy skonfigurowałem w GitHub Actions. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
 
 W kolejnych etapach domknę zaproszenia kalendarza, rozwinę serwis narzędzi, projekty i koszty, raporty oraz e-maile. Kody QR, obsługę mobilną, WebSocket/STOMP, ewidencję czasu i OCR pozostawiam jako dalsze rozszerzenia, zgodnie z zależnościami opisanymi w roadmapie.
 
