@@ -1,0 +1,33 @@
+package pl.uiwms.identity;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.stereotype.Service;
+
+@Service
+public class DatabaseUsers implements UserDetailsService {
+    private final JdbcTemplate jdbc;
+    public DatabaseUsers(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Override
+    public UserDetails loadUserByUsername(String username) {
+        var users = jdbc.query("""
+            SELECT u.id, u.username, u.is_enabled, c.password_hash, c.security_version
+            FROM iam.users u JOIN iam.credentials c ON c.user_id = u.id WHERE u.username = ?
+            """, (rs, row) -> {
+                long id = rs.getLong("id");
+                var roles = jdbc.queryForList("""
+                    SELECT r.code FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id
+                    WHERE ur.user_id = ? AND ur.department_id IS NULL
+                    UNION SELECT 'OWNER' WHERE EXISTS (SELECT 1 FROM iam.company_owner WHERE user_id = ?)
+                    """, String.class, id, id);
+                return new AccountPrincipal(rs.getString("username"), rs.getString("password_hash"), rs.getBoolean("is_enabled"),
+                    roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList(), rs.getLong("security_version"));
+            }, username);
+        if (users.isEmpty()) throw new UsernameNotFoundException("Nieprawidłowe dane logowania");
+        return users.getFirst();
+    }
+}

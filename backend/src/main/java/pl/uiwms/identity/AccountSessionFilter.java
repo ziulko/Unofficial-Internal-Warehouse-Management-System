@@ -1,0 +1,36 @@
+package pl.uiwms.identity;
+
+import java.io.IOException;
+import java.util.Set;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.server.ResponseStatusException;
+
+public class AccountSessionFilter extends OncePerRequestFilter {
+    private final CurrentAccess access;
+    private static final Set<String> CHANGE_ALLOWED = Set.of("/api/v1/auth/me", "/api/v1/auth/csrf", "/api/v1/auth/logout", "/api/v1/account/password");
+    public AccountSessionFilter(CurrentAccess access) { this.access = access; }
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken) && request.getRequestURI().startsWith("/api/v1/")) {
+            try {
+                var user = access.user(auth);
+                if (user.mustChangePassword() && !CHANGE_ALLOWED.contains(request.getRequestURI())) {
+                    response.setStatus(403); response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"message\":\"Przed dalszą pracą zmień hasło początkowe.\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
+                    return;
+                }
+            } catch (ResponseStatusException ex) {
+                var session = request.getSession(false); if (session != null) session.invalidate();
+                SecurityContextHolder.clearContext(); response.sendError(401); return;
+            }
+        }
+        chain.doFilter(request, response);
+    }
+}

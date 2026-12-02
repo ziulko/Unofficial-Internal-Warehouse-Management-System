@@ -1,0 +1,59 @@
+# Private runtime configuration. Keep only the reviewed template.
+.env
+.env.*
+*.env
+!.env.example
+.local/
+
+# Credentials, private keys and keystores
+secrets/
+credentials.json
+credentials.local.*
+*-credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+
+# Local data, uploads, exports and database backups
+/artifacts/
+/uploads/
+/backend/uploads/
+/storage/
+/exports/
+/backups/
+*.bak
+*.trn
+*.mdf
+*.ndf
+*.ldf
+*.dump
+*.backup
+*.db
+*.sqlite
+*.sqlite3
+
+# Dependencies, build output and reports
+node_modules/
+dist/
+target/
+coverage/
+*.log
+*.tsbuildinfo
+frontend/public/pdf-assets/
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Curated demonstration screenshots in docs/images remain versioned.

@@ -1,0 +1,13 @@
+target
+.env
+.env.*
+.local
+secrets
+artifacts
+uploads
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
