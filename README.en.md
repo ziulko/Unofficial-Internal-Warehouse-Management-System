@@ -21,7 +21,7 @@ I build the system for several departments working together, rather than maintai
 | Employees | Profiles, contracts, pay rates, promotions, department transfers, employment breaks and change history |
 | Organization | An owner, board members, department heads, group leaders and project or team groups |
 | Permissions | Separate administrator account capabilities, department permission pools, position privileges and access approvals |
-| Messaging | Private conversations, group chats, attachments, bookmarks and configurable retention |
+| Messaging | Private conversations, group chats, content-deduplicated attachments, bookmarks and configurable retention |
 | Calendar | A weekly time grid, event details, participants and scheduling conflict detection |
 | PDF invoices | Uploads, format validation, document search and a preview without an external PDF reader |
 | Dashboard | Message, notification, warehouse and calendar tiles, with a layout saved for each account |
@@ -114,6 +114,8 @@ As the owner, I decide separately whether an administrator can add employees, ed
 ![Owner's panel with separate controls for technical administrator capabilities](docs/images/account-permissions.jpg)
 
 </details>
+
+I store identical chat attachment content once after checking SHA-256, size and every byte. I keep separate filenames and message-based access checks, and delete the content only after its last reference is removed. I describe the details in the [messaging guide](docs/messaging.md), written in Polish.
 
 ## How I protect data and access
 

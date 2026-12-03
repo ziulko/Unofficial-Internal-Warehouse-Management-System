@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-export const config = Object.fromEntries(readFileSync(new URL('../../../.env', import.meta.url), 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => { const i = line.indexOf('='); return [line.slice(0, i), line.slice(i + 1)]; }));
+export const config = Object.fromEntries(readFileSync(process.env.UIWMS_TEST_ENV_FILE || new URL('../../../.env', import.meta.url), 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => { const i = line.indexOf('='); return [line.slice(0, i), line.slice(i + 1)]; }));
+export const sqlContainer = process.env.UIWMS_TEST_SQL_CONTAINER || 'sqlserver';
+export const backendContainer = process.env.UIWMS_TEST_BACKEND_CONTAINER || 'uiwms-auth-test';
+export const baseUrl = process.env.UIWMS_TEST_BACKEND_URL || 'http://localhost:18080';
+const testUrl = new URL(baseUrl);
+if (!['localhost', '127.0.0.1'].includes(testUrl.hostname) || testUrl.protocol !== 'http:' || ['80', '8080', '8088', ''].includes(testUrl.port)) throw new Error('Tests require an isolated loopback backend port.');
 export function sql(statement) {
-  return execFileSync('docker', ['exec', '-i', 'sqlserver', 'sh', '-c', 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b -h -1 -W -d uiwms_schema_test'], {
+  return execFileSync('docker', ['exec', '-i', sqlContainer, 'sh', '-c', 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b -h -1 -W -d uiwms_schema_test'], {
     input: `SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET XACT_ABORT ON; ${statement}`, encoding: 'utf8',
   }).trim();
 }
@@ -11,7 +16,7 @@ export class Client {
   async request(path, options = {}) {
     const headers = new Headers(options.headers);
     if (this.cookies.size) headers.set('Cookie', [...this.cookies].map(([key, value]) => `${key}=${value}`).join('; '));
-    const response = await fetch('http://localhost:18080/api/v1' + path, { ...options, headers, redirect: 'manual' });
+    const response = await fetch(baseUrl + '/api/v1' + path, { ...options, headers, redirect: 'manual' });
     for (const cookie of response.headers.getSetCookie()) { const pair = cookie.split(';')[0]; const i = pair.indexOf('='); this.cookies.set(pair.slice(0, i), pair.slice(i + 1)); }
     const text = await response.text(); let data; try { data = JSON.parse(text); } catch { data = null; }
     return { status: response.status, data };

@@ -8,6 +8,8 @@ Migracje zapisuję w backend/src/main/resources/db/sqlserver. Przy uruchomieniu 
 
 W V31 dodałem zgody na prawa stanowisk oraz wnioski o odwołanie członka zarządu. W V32 dodałem powiadomienia powiązane z przypisaniami. W V33 oddzielam hr.create od hr.manage i zachowuję wcześniejsze zakazy zarządzania pracownikami.
 
+W V34 dodaję rejestr identycznej zawartości załączników czatu, unikalny klucz SHA-256 i rozmiaru oraz indeks wyszukiwania. Starsze obiekty zachowuję i weryfikuję fizycznie przed ponownym wykorzystaniem. Szczegóły zapisuję w [dokumentacji komunikatora](messaging.md).
+
 Nie używam archiwalnego schematu PostgreSQL jako aktywnej bazy aplikacji.
 
 ## Jak dzielę dane
