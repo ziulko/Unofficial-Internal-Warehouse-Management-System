@@ -1,5 +1,5 @@
 // Isolated backend (18080), database (uiwms_schema_test) and upload volume only.
-import assert from 'node:assert/strict';import{randomUUID,randomBytes,createHash}from'node:crypto';import{execFileSync}from'node:child_process';import{Client,sql}from'./http-client.mjs';
+import assert from 'node:assert/strict';import{randomUUID,randomBytes,createHash}from'node:crypto';import{execFileSync}from'node:child_process';import{Client,sql,baseUrl,backendContainer}from'./http-client.mjs';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__msg[_]%';
@@ -10,7 +10,7 @@ function cleanup(){sql(`BEGIN TRANSACTION;
  DELETE iam.user_permission_overrides WHERE user_id IN(SELECT id FROM @u);DELETE iam.user_roles WHERE user_id IN(SELECT id FROM @u);DELETE iam.credentials WHERE user_id IN(SELECT id FROM @u);DELETE iam.users WHERE id IN(SELECT id FROM @u);
  DELETE hr.compensation_rates WHERE contract_id IN(SELECT id FROM hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e));DELETE hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employee_departments WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employment_periods WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employees WHERE id IN(SELECT id FROM @e);COMMIT;`);}
 async function send(c,id,body='',files=[],clientId=randomUUID(),csrf=true){const f=new FormData();f.append('payload',new Blob([JSON.stringify({body,clientId})],{type:'application/json'}));for(const file of files)f.append('files',new Blob([file.bytes]),file.name);const token=csrf?(await c.request('/auth/csrf')).data:null;return c.request('/chat/channels/'+id+'/messages',{method:'POST',headers:token?{[token.headerName]:token.token}:{},body:f});}
-async function download(c,id){return fetch('http://localhost:18080/api/v1/chat/attachments/'+id,{headers:{Cookie:[...c.cookies].map(([k,v])=>k+'='+v).join('; ')}});}
+async function download(c,id){return fetch(baseUrl+'/api/v1/chat/attachments/'+id,{headers:{Cookie:[...c.cookies].map(([k,v])=>k+'='+v).join('; ')}});}
 let originalDays=30;
 try{
  cleanup();const root=new Client();assert.equal((await root.login()).status,204);const settings=(await root.request('/chat/settings')).data;originalDays=settings.retentionDays;const opts=(await root.request('/employees/options')).data;
@@ -45,6 +45,6 @@ try{
  await sleep(2200);assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.messages WHERE id=${reply.id}`)),0,'Scheduled retention should remove unbookmarked echo');assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.file_blobs WHERE id='${blobId}'`)),1,'Shared file remains while bookmarked message refers to it');
  assert.equal((await d.c.post('/chat/messages/'+sent.id+'/bookmark',{saved:false})).status,200);assert.equal((await download(d.c,sent.attachments[0].id)).status,404);assert.ok(!(await d.c.request('/chat/channels')).data.some(x=>x.id===echo));
  for(let i=0;i<20&&Number(sql(`SELECT COUNT(*) FROM messaging.file_blobs WHERE id='${blobId}'`))>0;i++)await sleep(500);
- assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.messages WHERE id=${sent.id}`)),0);assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.file_blobs WHERE id='${blobId}'`)),0);execFileSync('docker',['exec','uiwms-auth-test','sh','-c','test ! -e /app/uploads/chat/'+blobId.toLowerCase()]);
+ assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.messages WHERE id=${sent.id}`)),0);assert.equal(Number(sql(`SELECT COUNT(*) FROM messaging.file_blobs WHERE id='${blobId}'`)),0);execFileSync('docker',['exec',backendContainer,'sh','-c','test ! -e /app/uploads/chat/'+blobId.toLowerCase()]);
  console.log('PASS: participant-only DM/groups (including admin privacy), echo restrictions and exact Unicode/file round-trip, 500 words/4000 chars, 10 MiB and five-file limits, CSRF, concurrent DM and idempotent sends, pagination/unread, group ownership and join-history boundary, bookmarks, retention settings/concurrency, scheduled physical expiry and shared-file garbage collection.');
 }finally{sql(`UPDATE messaging.settings SET retention_days=${originalDays} WHERE id=1;`);cleanup();}

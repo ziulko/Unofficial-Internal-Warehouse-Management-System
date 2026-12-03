@@ -682,3 +682,18 @@ Data: 2026-12-02
 - Uzupełniłem oba README, instrukcję CI i pozostały zakres przygotowania wdrożenia w roadmapie.
 
 Weryfikacja: lokalnie potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu, wszystkie 33 migracje, walidację Flyway, oba scenariusze SQL, kontrolę workflow przez actionlint oraz walidację konfiguracji Dependabota względem schematu JSON. Zdalne wykonanie potwierdzę dopiero po wysłaniu konfiguracji. Nie utworzyłem commita, release ani nie wysłałem zmian na GitHub.
+
+## Update 49 - Deduplikacja załączników czatu
+
+Data: 2026-12-03
+
+- Dodałem wspólny zapis identycznej zawartości załączników, zachowując oddzielne nazwy, identyfikatory przypisań i uprawnienia każdej wiadomości.
+- Tożsamość weryfikuję przez SHA-256 obliczony na serwerze, rzeczywisty rozmiar, metadane SQL oraz porównanie wszystkich bajtów. Nie traktuję nazwy, MIME ani daty pliku jako dowodu tożsamości.
+- W migracji V34 dodałem unikalny rejestr zawartości i indeks wyszukiwania. Starsze obiekty wykorzystuję dopiero po weryfikacji dysku; nie scalam historycznych kopii wyłącznie na podstawie metadanych.
+- Równoczesne wysyłanie i sprzątanie synchronizuję blokadami transakcyjnymi SQL Server. Przy wielu plikach zachowuję stałą kolejność blokad.
+- Plik usuwam po zatwierdzonym usunięciu metadanych, dopiero gdy nie ma już przypisań. Zakładki nadal chronią wiadomości i ich pliki, a wycofanie wysłania nie usuwa współdzielonej zawartości.
+- Dodałem ochronę aktywnych plików tymczasowych i odmowę ponownego wykorzystania uszkodzonej zawartości lub niespójnych metadanych.
+- Przywróciłem mapowanie CHAT_UPLOAD_DIR i interwałów sprzątania, którego brakowało w bieżącej konfiguracji.
+- Uzupełniłem oba README, dokumentację komunikatora i bazy oraz testy JUnit i HTTP na izolowanym środowisku.
+
+Weryfikacja: zbudowałem backend, wykonałem 11 testów JUnit, migracje V1-V34, walidację Flyway i oba scenariusze SQL. Uruchomiłem także pełną regresję messaging.mjs, w tym plik 10 MiB i echo. Scenariuszem chat-deduplication.mjs potwierdziłem różne nazwy i MIME, rozdzielenie uprawnień, równoczesne wysłania, odwrotną kolejność plików, weryfikację starszych obiektów, sfałszowane metadane, uszkodzony plik, wycofanie transakcji, zakładki, ostatnie przypisanie i wyścig ze sprzątaniem. Po scenariuszu nie pozostały jego obiekty SQL ani fizyczne pliki. Uruchomiłem lokalny backend z V34 i potwierdziłem stan UP oraz HTTP 200 interfejsu i API. Porównałem liczniki użytkowników, wiadomości, obiektów plików i przypisań oraz sumę kontrolną istniejących przypisań; nie zmieniły się podczas aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.

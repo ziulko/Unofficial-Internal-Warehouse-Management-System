@@ -21,7 +21,7 @@ Buduję system dla kilku współpracujących działów, zamiast oddzielnych reje
 | Pracownicy | Profile, umowy, stawki, awanse, zmiany działów, przerwy w zatrudnieniu i historię zmian |
 | Organizacja | Właściciela, zarząd, szefów działów, liderów oraz grupy projektowe i zespołowe |
 | Uprawnienia | Oddzielne prawa kont administratorów, pule działowe, przywileje stanowisk i zatwierdzenia dostępu |
-| Komunikacja | Prywatne rozmowy, czaty grupowe, załączniki, zakładki i konfigurowalny czas przechowywania |
+| Komunikacja | Prywatne rozmowy, czaty grupowe, załączniki z deduplikacją zawartości, zakładki i konfigurowalny czas przechowywania |
 | Kalendarz | Tydzień z godzinami, szczegóły wydarzenia, uczestników i wykrywanie kolizji |
 | Faktury PDF | Wgrywanie, sprawdzanie formatu, wyszukiwanie dokumentów i podgląd bez zewnętrznego czytnika |
 | Pulpit | Kafelki wiadomości, powiadomień, magazynu i kalendarza, z układem zapisywanym dla konta |
@@ -114,6 +114,8 @@ Jako właściciel osobno decyduję, czy administrator może dodawać pracownikó
 ![Panel właściciela z osobnymi przełącznikami technicznych uprawnień administratora](docs/images/account-permissions.jpg)
 
 </details>
+
+Identyczne załączniki czatu przechowuję w jednej kopii po sprawdzeniu SHA-256, rozmiaru i wszystkich bajtów. Zachowuję osobne nazwy oraz dostęp przez każdą wiadomość. Plik usuwam dopiero po usunięciu ostatniego przypisania. Szczegóły opisuję w [dokumentacji komunikatora](docs/messaging.md).
 
 ## Jak chronię dane i dostęp
 
