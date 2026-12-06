@@ -1,0 +1,17 @@
+package pl.uiwms.securityevents;
+
+import java.io.IOException;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import pl.uiwms.identity.AccountPrincipal;
+
+public class SecurityActorFilter extends OncePerRequestFilter {
+    @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws IOException,ServletException {
+        var authentication=SecurityContextHolder.getContext().getAuthentication();
+        if(authentication!=null&&authentication.isAuthenticated()&&authentication.getPrincipal() instanceof AccountPrincipal principal)
+            SecurityEventContext.actor(principal.userId());
+        chain.doFilter(request,response);
+    }
+}

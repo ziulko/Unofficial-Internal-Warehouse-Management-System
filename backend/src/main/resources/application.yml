@@ -32,6 +32,12 @@ app:
     upload-dir: ${CHAT_UPLOAD_DIR:.local/uploads/chat}
     cleanup-delay-ms: ${CHAT_CLEANUP_DELAY_MS:600000}
     cleanup-initial-delay-ms: ${CHAT_CLEANUP_INITIAL_DELAY_MS:60000}
+  security-events:
+    queue-capacity: ${SECURITY_EVENT_QUEUE_CAPACITY:1000}
+    retention-days: ${SECURITY_EVENT_RETENTION_DAYS:90}
+    flush-delay-ms: ${SECURITY_EVENT_FLUSH_DELAY_MS:1000}
+    retention-delay-ms: ${SECURITY_EVENT_RETENTION_DELAY_MS:3600000}
+    retention-initial-delay-ms: ${SECURITY_EVENT_RETENTION_INITIAL_DELAY_MS:60000}
 server:
   port: 8080
 management:

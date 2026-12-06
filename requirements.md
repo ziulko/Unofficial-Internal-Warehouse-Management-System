@@ -84,3 +84,7 @@ Otwieram adres pokazany przez Vite. Gdy świadomie zmieniam zależności, używa
 W backend/pom.xml zapisuję zależności Java, a w frontend/package.json i frontend/package-lock.json zależności JavaScript. Podgląd PDF obsługuję przez PDFBox po stronie serwera i pdfjs-dist we frontendzie. Zasoby renderera przygotowuję skryptem frontend/scripts/prepare-pdf.mjs.
 
 Kontenery opisuję w compose.yaml i plikach Dockerfile. Zmiany programu zapisuję w [Update.md](Update.md). Szczegóły działania utrzymuję w [README](README.md) i katalogu docs.
+
+## Jak uruchamiam laboratorium bezpieczeństwa
+
+Do odtwarzalnych testów potrzebuję PowerShell 7, Node.js 24 i Dockera z kontenerami Linux x64. Wykonuję ./database/sqlserver/Invoke-SecurityLab.ps1. Tworzę osobną sieć, bazę i losowe hasła, bez używania głównego .env. Szczegóły i wymagania opisuję w [walidacji bezpieczeństwa](docs/security/lab-validation.md).

@@ -48,4 +48,27 @@ public class ApiErrors {
     ResponseEntity<?> status(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getReason() == null ? "Brak dostępu do tej operacji." : ex.getReason()));
     }
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+        org.springframework.web.bind.MissingServletRequestParameterException.class,
+        org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    ResponseEntity<?> malformed(Exception error){return ResponseEntity.badRequest().body(Map.of("message","Nieprawidłowy format żądania."));}
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    ResponseEntity<?> absent(Exception error){return ResponseEntity.status(404).body(Map.of("message","Zasób jest niedostępny."));}
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<?> method(org.springframework.web.HttpRequestMethodNotSupportedException error){return ResponseEntity.status(405).headers(error.getHeaders()).body(Map.of("message","Ta metoda nie jest obsługiwana."));}
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<?> media(org.springframework.web.HttpMediaTypeNotSupportedException error){return ResponseEntity.status(415).headers(error.getHeaders()).body(Map.of("message","Nieobsługiwany format danych."));}
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<?> denied(Exception error){return ResponseEntity.status(403).body(Map.of("message","Brak dostępu."));}
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    ResponseEntity<?> authentication(Exception error){return ResponseEntity.status(401).body(Map.of("message","Wymagane logowanie."));}
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    ResponseEntity<?> constraints(Exception error){return ResponseEntity.badRequest().body(Map.of("message","Nieprawidłowe dane żądania."));}
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<?> unexpected(Exception error){
+        if(error instanceof org.springframework.web.ErrorResponse response)return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders()).body(Map.of("message","Nie udało się obsłużyć żądania."));
+        org.slf4j.LoggerFactory.getLogger(getClass()).error("API failure: category={}, requestId={}",error.getClass().getSimpleName(),pl.uiwms.securityevents.SecurityEventContext.requestId());
+        return ResponseEntity.internalServerError().body(Map.of("message","Nie udało się wykonać operacji. Skontaktuj się z administratorem i podaj identyfikator żądania."));
+    }
 }

@@ -697,3 +697,19 @@ Data: 2026-12-03
 - Uzupełniłem oba README, dokumentację komunikatora i bazy oraz testy JUnit i HTTP na izolowanym środowisku.
 
 Weryfikacja: zbudowałem backend, wykonałem 11 testów JUnit, migracje V1-V34, walidację Flyway i oba scenariusze SQL. Uruchomiłem także pełną regresję messaging.mjs, w tym plik 10 MiB i echo. Scenariuszem chat-deduplication.mjs potwierdziłem różne nazwy i MIME, rozdzielenie uprawnień, równoczesne wysłania, odwrotną kolejność plików, weryfikację starszych obiektów, sfałszowane metadane, uszkodzony plik, wycofanie transakcji, zakładki, ostatnie przypisanie i wyścig ze sprzątaniem. Po scenariuszu nie pozostały jego obiekty SQL ani fizyczne pliki. Uruchomiłem lokalny backend z V34 i potwierdziłem stan UP oraz HTTP 200 interfejsu i API. Porównałem liczniki użytkowników, wiadomości, obiektów plików i przypisań oraz sumę kontrolną istniejących przypisań; nie zmieniły się podczas aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+
+## Update 50 - Rejestr zdarzeń bezpieczeństwa i dokumentacja analizy incydentów
+
+Data: 2026-12-06
+
+- Dodałem rejestr sukcesów i niepowodzeń logowania, problemów sesji, odmów dostępu, odrzuceń CSRF, błędnych danych, konfliktów i błędów serwera.
+- Rozróżniłem awarię usługi uwierzytelniania od odrzucenia danych logowania. Błędy integralności plików oznaczam osobnym kodem.
+- Emituję bezpieczne rekordy JSON i zapisuję je asynchronicznie w audit.security_events przez V35, z ograniczoną kolejką, ponowieniami i licznikami problemów.
+- Zachowałem ochronę haseł, tokenów, formularzy i parametrów URL przed zapisaniem w nowej telemetrii. Korelację opieram na identyfikatorze generowanym przez serwer.
+- Dodałem chroniony odczyt API dla właściciela i pełnego administratora, retencję oraz odmowę bezpośredniego UPDATE/DELETE tabeli dla konta wykonawczego.
+- Uporządkowałem log dostępu Nginx, dodałem powiązanie z requestId backendu i ograniczyłem wielkość logów Docker w Compose.
+- Przygotowałem model zagrożeń, katalog zdarzeń, procedury analizy i raportowania, diagnostykę sieci oraz macierz zgodności z wymaganiami ofert cyberbezpieczeństwa. Oddzieliłem wdrożone funkcje od niewykonanych integracji SIEM, EDR, SOAR, AV, IPS i VPN.
+- Udostępniłem Invoke-SecurityLab.ps1 do odtworzenia osobnego laboratorium na losowych hasłach i fikcyjnych danych.
+- Zaktualizowałem oba README, wymagania, architekturę, bazę, opis CI i dalszą roadmapę.
+
+Weryfikacja: zbudowałem backend i frontend, wykonałem 34 testy JUnit, migracje V1-V35, testy SQL i nginx -t. Publiczny skrypt laboratorium przeszedł od pustej bazy do testów HTTP, prywatności logów, awarii zapisu audytu, retencji, korelacji proxy i regresji deduplikacji. Uruchomiłem lokalnie V35, potwierdziłem stan UP i zapis nowego zdarzenia po przejściu przez Nginx oraz porównałem wybrane liczniki danych biznesowych i przypisania plików. Nie zmieniły się podczas aktualizacji. Nie przedstawiam tych scenariuszy jako rzeczywistych incydentów produkcyjnych ani dowodu wdrożenia SIEM. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.

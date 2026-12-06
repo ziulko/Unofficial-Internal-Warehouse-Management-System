@@ -22,11 +22,13 @@ public class AccountSessionFilter extends OncePerRequestFilter {
             try {
                 var user = access.user(auth);
                 if (user.mustChangePassword() && !CHANGE_ALLOWED.contains(request.getRequestURI())) {
+                    pl.uiwms.securityevents.SecurityEventContext.mark(pl.uiwms.securityevents.SecurityEventType.PASSWORD_CHANGE_REQUIRED,pl.uiwms.securityevents.SecurityReason.INITIAL_PASSWORD_REQUIRED);
                     response.setStatus(403); response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"message\":\"Przed dalszą pracą zmień hasło początkowe.\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
                     return;
                 }
             } catch (ResponseStatusException ex) {
+                pl.uiwms.securityevents.SecurityEventContext.mark(pl.uiwms.securityevents.SecurityEventType.SESSION_INVALID,pl.uiwms.securityevents.SecurityReason.SESSION_REVOKED);
                 var session = request.getSession(false); if (session != null) session.invalidate();
                 SecurityContextHolder.clearContext(); response.sendError(401); return;
             }

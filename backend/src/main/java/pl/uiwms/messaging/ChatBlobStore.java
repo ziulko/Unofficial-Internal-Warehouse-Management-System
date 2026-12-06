@@ -53,7 +53,10 @@ public class ChatBlobStore {
             if(!canonical.isEmpty()){
                 var metadata=canonical.getFirst();
                 chosen=UUID.fromString(metadata.get("blob_id").toString());
-                if(!incoming.sha256().equalsIgnoreCase((String)metadata.get("sha256"))||incoming.size()!=((Number)metadata.get("byte_size")).longValue()||!files.sameContent(incoming,chosen))throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Zawartość zapisanego załącznika nie zgadza się z metadanymi. Wymaga sprawdzenia przez administratora.");
+                if(!incoming.sha256().equalsIgnoreCase((String)metadata.get("sha256"))||incoming.size()!=((Number)metadata.get("byte_size")).longValue()||!files.sameContent(incoming,chosen)){
+                    pl.uiwms.securityevents.SecurityEventContext.mark(pl.uiwms.securityevents.SecurityEventType.FILE_INTEGRITY_FAILURE,pl.uiwms.securityevents.SecurityReason.STORED_CONTENT_MISMATCH);
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Zawartość zapisanego załącznika nie zgadza się z metadanymi. Wymaga sprawdzenia przez administratora.");
+                }
             }else{
                 // Older duplicates are not blindly merged by a SQL-only migration.
                 for(String candidate:jdbc.queryForList("SELECT CONVERT(varchar(36),id) FROM messaging.file_blobs WHERE sha256=? AND byte_size=? ORDER BY created_at,id",String.class,incoming.sha256(),incoming.size())){

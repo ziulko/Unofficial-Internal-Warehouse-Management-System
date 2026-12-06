@@ -6,8 +6,8 @@ export const backendContainer = process.env.UIWMS_TEST_BACKEND_CONTAINER || 'uiw
 export const baseUrl = process.env.UIWMS_TEST_BACKEND_URL || 'http://localhost:18080';
 const testUrl = new URL(baseUrl);
 if (!['localhost', '127.0.0.1'].includes(testUrl.hostname) || testUrl.protocol !== 'http:' || ['80', '8080', '8088', ''].includes(testUrl.port)) throw new Error('Tests require an isolated loopback backend port.');
-export function sql(statement) {
-  return execFileSync('docker', ['exec', '-i', sqlContainer, 'sh', '-c', 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b -h -1 -W -d uiwms_schema_test'], {
+export function sql(statement, options = {}) {
+  return execFileSync('docker', ['exec', '-i', sqlContainer, 'sh', '-c', 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b ' + (options.unlimited ? '-y 0 -w 65535' : '-h -1 -W') + ' -d uiwms_schema_test'], {
     input: `SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET XACT_ABORT ON; ${statement}`, encoding: 'utf8',
   }).trim();
 }
@@ -19,7 +19,7 @@ export class Client {
     const response = await fetch(baseUrl + '/api/v1' + path, { ...options, headers, redirect: 'manual' });
     for (const cookie of response.headers.getSetCookie()) { const pair = cookie.split(';')[0]; const i = pair.indexOf('='); this.cookies.set(pair.slice(0, i), pair.slice(i + 1)); }
     const text = await response.text(); let data; try { data = JSON.parse(text); } catch { data = null; }
-    return { status: response.status, data };
+    return { status: response.status, data, requestId: response.headers.get("X-Request-ID") };
   }
   async post(path, body) {
     const csrf = await this.request('/auth/csrf');

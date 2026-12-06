@@ -130,6 +130,12 @@ Rozdzielam trzy pojęcia: funkcję w firmie, stanowisko w dziale i techniczną r
 - Przy istotnych zmianach zapisuję autora, czas i historię. Wersją rekordu chronię zapis przed nadpisaniem zmian z drugiego okna.
 - Operacje magazynowe zapisuję w transakcjach. Ponowienia rozpoznaję po identyfikatorach żądań.
 
+## Bezpieczeństwo i analiza zdarzeń
+
+Rejestruję logowania, odmowy dostępu, odrzucone żądania, konflikty i błędy serwera. Łączę rekordy aplikacji i Nginx identyfikatorem żądania. Dane przechowuję w bezpiecznym formacie JSON i osobnym rejestrze SQL, z ograniczonym dostępem i retencją. Nie zapisuję haseł, tokenów ani treści formularzy w tych rekordach.
+
+Model zagrożeń, procedury analizy incydentów, diagnostykę sieci i odtwarzalne testy opisuję w [dokumentacji bezpieczeństwa](docs/security/README.md). Przez jeden skrypt uruchamiam osobne laboratorium na fikcyjnych danych. Integracje SIEM, EDR, SOAR, AV i VPN pozostawiam jako dalsze prace; nie przedstawiam ich jako wdrożonych funkcji.
+
 ## Technologie
 
 | Warstwa | Czego używam |
