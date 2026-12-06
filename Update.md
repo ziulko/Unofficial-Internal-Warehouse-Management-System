@@ -713,3 +713,14 @@ Data: 2026-12-06
 - Zaktualizowałem oba README, wymagania, architekturę, bazę, opis CI i dalszą roadmapę.
 
 Weryfikacja: zbudowałem backend i frontend, wykonałem 34 testy JUnit, migracje V1-V35, testy SQL i nginx -t. Publiczny skrypt laboratorium przeszedł od pustej bazy do testów HTTP, prywatności logów, awarii zapisu audytu, retencji, korelacji proxy i regresji deduplikacji. Uruchomiłem lokalnie V35, potwierdziłem stan UP i zapis nowego zdarzenia po przejściu przez Nginx oraz porównałem wybrane liczniki danych biznesowych i przypisania plików. Nie zmieniły się podczas aktualizacji. Nie przedstawiam tych scenariuszy jako rzeczywistych incydentów produkcyjnych ani dowodu wdrożenia SIEM. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+
+## Hotfix 48.1 - Zgodność konfiguracji TypeScript z aktualizacjami Dependabota
+
+Data: 2026-12-06
+
+- Usunąłem niepotrzebne baseUrl z frontend/tsconfig.json, które blokowało budowanie po aktualizacji kompilatora błędem TS5102.
+- Zachowałem mapowanie @/* przez paths na ./src/* i odpowiadający mu alias Vite.
+- Sprawdziłem pełne budowanie z obecną i nowszymi wersjami TypeScript, bez zmieniania zależności projektu i lockfile.
+- Uzupełniłem instrukcję sprawdzania propozycji Dependabota po wysłaniu poprawki.
+
+Weryfikacja: npm run build przeszedł w Node.js 24 z TypeScript 5.9.3, 6.0.3 i 7.0.2. Zachowałem wymaganie przejścia CI przed scaleniem aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
