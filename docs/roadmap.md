@@ -1,6 +1,6 @@
 # Plan rozwoju
 
-Ostatnia aktualizacja: 2026-12-02.
+Ostatnia aktualizacja: 2026-12-06.
 
 W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem. Wdrożone funkcje opisuję w [polskim README](../README.md), [angielskim README](../README.en.md) i [historii zmian](../Update.md).
 
@@ -39,6 +39,7 @@ Nie oznaczam żadnej z poniższych pozycji jako będącej w realizacji. Zależno
 | R12 | Rozwinę komunikację w czasie rzeczywistym | P3 | Odłożone | Oprę transport na istniejącej kontroli dostępu do rozmów i powiadomień. |
 | R13 | Dodam ewidencję czasu pracy | P3 | Odłożone | Wykorzystam pracowników, okresy zatrudnienia, umowy i uprawnienia do danych. |
 | R14 | Rozwinę metadane faktur i OCR | P3 | Odłożone | Oprę się na archiwum PDF i powiązaniach z zakupami; koszty projektowe powiążę z R08. |
+| R15 | Rozwinę odbiór logów i reguły detekcji bezpieczeństwa | P2 | Do zaprojektowania | Wykorzystam istniejącą telemetrię; bezpieczny transport powiążę z R02. |
 
 ## Jak planuję najbliższą kolejność
 
@@ -163,6 +164,14 @@ Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mog�
 - **Zależności:** Wykorzystam obecne dokumenty PDF, zakupy i przyjęcia. Powiązanie kosztów z projektem oprę na R08.
 - **Zakres:** Dodam uporządkowane dane faktury, powiązanie z zakupem lub dostawą i propozycje odczytu przez OCR.
 - **Warunki ukończenia:** Pokazuję oryginalny PDF obok odczytanych danych i wymagam potwierdzenia propozycji przed zapisem. Rozpoznaję duplikaty oraz rozbieżności względem zakupu. Zachowuję autora korekty i dostęp działowy. Nie traktuję wyniku OCR jako potwierdzenia poprawności księgowej. Zakres KSeF i pełniejszych procesów księgowych uzgodnię osobno przed rozpoczęciem ich implementacji.
+
+### R15. Odbiór logów i reguły detekcji bezpieczeństwa
+
+- **Priorytet:** P2.
+- **Status:** Do zaprojektowania.
+- **Zależności:** Wykorzystam istniejące JSON, rejestr SQL i laboratorium. Bezpieczny transport i monitoring infrastruktury powiążę z R02.
+- **Zakres:** Podłączę trwały kolektor lub SIEM, uzgodnię alerty, monitoring utraty zdarzeń, limity prób logowania i czytelny widok analityczny. Integracje z EDR, SOAR i urządzeniami sieciowymi zaprojektuję osobno.
+- **Warunki ukończenia:** Potwierdzę odbiór zdarzeń po restartach i awarii odbiorcy, uprawnienia, retencję i brak sekretów. Reguły sprawdzę na scenariuszach alarmowych i zwykłych błędach użytkownika. Zmierzę opóźnienie i utratę zdarzeń oraz udokumentuję analizę, reakcję i zamknięcie sprawy w laboratorium. Nie uznam samej konfiguracji konektora za zakończenie testów.
 
 ## Jak zamykam pozycję roadmapy
 

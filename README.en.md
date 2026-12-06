@@ -130,6 +130,12 @@ I distinguish a person's organizational function, their department position and 
 - I record the actor, time and history of important changes. Record versions protect updates from overwriting changes made in another window.
 - I use transactions for warehouse operations and request identifiers to recognize retries.
 
+## Security event analysis
+
+I record logins, access denials, rejected requests, conflicts and server failures. I correlate application and Nginx records using a server-generated request ID. I provide structured JSON and a separate SQL event log with restricted access and retention. I exclude passwords, tokens and form contents from these records.
+
+I document my threat model, incident analysis procedures, network diagnostics and reproducible tests in the [security documentation](docs/security/README.md), currently written in Polish. I provide a standalone lab script using fictional data. SIEM, EDR, SOAR, AV and VPN integrations remain future work; I do not present them as implemented features.
+
 ## Technology
 
 | Layer | What I use |

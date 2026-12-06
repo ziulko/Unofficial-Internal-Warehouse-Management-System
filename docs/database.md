@@ -10,6 +10,8 @@ W V31 dodałem zgody na prawa stanowisk oraz wnioski o odwołanie członka zarz�
 
 W V34 dodaję rejestr identycznej zawartości załączników czatu, unikalny klucz SHA-256 i rozmiaru oraz indeks wyszukiwania. Starsze obiekty zachowuję i weryfikuję fizycznie przed ponownym wykorzystaniem. Szczegóły zapisuję w [dokumentacji komunikatora](messaging.md).
 
+W V35 dodaję audit.security_events i ograniczoną procedurę retencji. Kontu wykonawczemu pozwalam na odczyt i dopisywanie, ale odmawiam bezpośredniego UPDATE i DELETE tego rejestru. Szczegóły opisuję w [monitorowaniu bezpieczeństwa](security/monitoring.md).
+
 Nie używam archiwalnego schematu PostgreSQL jako aktywnej bazy aplikacji.
 
 ## Jak dzielę dane

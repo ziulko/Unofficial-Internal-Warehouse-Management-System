@@ -19,12 +19,13 @@ public class DatabaseUsers implements UserDetailsService {
             FROM iam.users u JOIN iam.credentials c ON c.user_id = u.id WHERE u.username = ?
             """, (rs, row) -> {
                 long id = rs.getLong("id");
+                pl.uiwms.securityevents.SecurityEventContext.loginTarget(id);
                 var roles = jdbc.queryForList("""
                     SELECT r.code FROM iam.user_roles ur JOIN iam.roles r ON r.id = ur.role_id
                     WHERE ur.user_id = ? AND ur.department_id IS NULL
                     UNION SELECT 'OWNER' WHERE EXISTS (SELECT 1 FROM iam.company_owner WHERE user_id = ?)
                     """, String.class, id, id);
-                return new AccountPrincipal(rs.getString("username"), rs.getString("password_hash"), rs.getBoolean("is_enabled"),
+                return new AccountPrincipal(id, rs.getString("username"), rs.getString("password_hash"), rs.getBoolean("is_enabled"),
                     roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList(), rs.getLong("security_version"));
             }, username);
         if (users.isEmpty()) throw new UsernameNotFoundException("Nieprawidłowe dane logowania");

@@ -1,6 +1,12 @@
 name: uiwms
+x-logging: &local-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 services:
   backend:
+    logging: *local-logging
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
@@ -11,11 +17,14 @@ services:
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}
       APP_BOOTSTRAP_ENABLED: ${APP_BOOTSTRAP_ENABLED:-true}
       CHAT_UPLOAD_DIR: /app/uploads/chat
+      SECURITY_EVENT_RETENTION_DAYS: ${SECURITY_EVENT_RETENTION_DAYS:-90}
+      SECURITY_EVENT_QUEUE_CAPACITY: ${SECURITY_EVENT_QUEUE_CAPACITY:-1000}
     volumes:
       - chat-files:/app/uploads
     ports:
       - "127.0.0.1:8080:8080"
   frontend:
+    logging: *local-logging
     build: ./frontend
     ports:
       - "127.0.0.1:8088:80"

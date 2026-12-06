@@ -46,3 +46,5 @@ Po wysłaniu plików do domyślnej gałęzi sprawdzam zakładki Actions i Pull r
 W dniu 2026-12-02 potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu i poprawną składnię workflow przez actionlint oraz zgodność konfiguracji Dependabota ze schematem JSON. Na pustym SQL Server wykonałem 33 migracje, walidację i oba skrypty SQL. Poprawiłem dane starego scenariusza invariants.sql do obecnej kontroli zatrudnienia, zakresu działu i ograniczonego administratora, zachowując sprawdzanie odmów dostępu.
 
 Pozostałe przygotowanie wdrożenia utrzymuję w [roadmapie](roadmap.md). Dokumentację opcji utrzymują [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions) i [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
+
+Rejestr zdarzeń bezpieczeństwa i odtwarzalne laboratorium opisuję w [dokumentacji bezpieczeństwa](security/README.md). Nowe testy JUnit i V35 obejmuję istniejącymi zadaniami CI. Pełne laboratorium HTTP i Nginx uruchamiam lokalnie przez Invoke-SecurityLab.ps1; nie deklaruję jeszcze jego wykonania w GitHub Actions.

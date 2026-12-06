@@ -6,6 +6,7 @@ Buduję modularny monolit. Główną logikę utrzymuję w Spring Boot na Java 25
 
 | Moduł backendu | Co w nim utrzymuję |
 | --- | --- |
+| securityevents | Bezpieczny rejestr HTTP, JSON, asynchroniczny zapis SQL i chroniony odczyt |
 | identity | Logowanie, konta, hasła i aktualny dostęp |
 | administration | Karty pracowników, umowy, stawki i panel właściciela |
 | departments | Stanowiska, przywileje i zatwierdzenia praw |
@@ -48,3 +49,5 @@ Członkostwo w rozmowie sprawdzam przy dostępie do wiadomości i załączników
 Przez Docker Compose uruchamiam backend i frontend. SQL Server utrzymuję jako osobną instancję. Porty lokalnego środowiska przypisuję do localhost. Przed szerszym wdrożeniem planuję HTTPS, kopie zapasowe, odtwarzanie i monitoring.
 
 Weryfikuję kompilację Java, testy JUnit, TypeScript i budowę Vite. Testy integracyjne HTTP i SQL wykonuję na osobnej bazie uiwms_schema_test. Szczegóły opisuję w [wymaganiach](../requirements.md).
+
+Model zagrożeń, monitorowanie i procedury laboratoryjne opisuję w [dokumentacji bezpieczeństwa](security/README.md).
