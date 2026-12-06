@@ -48,3 +48,11 @@ W dniu 2026-12-02 potwierdziłem Maven verify z czterema testami JUnit, budowę 
 Pozostałe przygotowanie wdrożenia utrzymuję w [roadmapie](roadmap.md). Dokumentację opcji utrzymują [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions) i [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
 
 Rejestr zdarzeń bezpieczeństwa i odtwarzalne laboratorium opisuję w [dokumentacji bezpieczeństwa](security/README.md). Nowe testy JUnit i V35 obejmuję istniejącymi zadaniami CI. Pełne laboratorium HTTP i Nginx uruchamiam lokalnie przez Invoke-SecurityLab.ps1; nie deklaruję jeszcze jego wykonania w GitHub Actions.
+
+## Jak utrzymuję zgodność konfiguracji TypeScript
+
+Alias @/* kieruję przez paths na ./src/*, a w Vite zachowuję odpowiadający mu alias @. Nie potrzebuję do tego baseUrl, ponieważ ścieżkę podaję względem tsconfig.json. Zasady rozwiązywania opisuje [dokumentacja TypeScript](https://www.typescriptlang.org/docs/handbook/modules/reference#paths).
+
+W dniu 2026-12-06 usunąłem baseUrl po błędzie TS5102 w sprawdzeniach aktualizacji Dependabota. Sprawdziłem pełne npm run build w Node.js 24 z TypeScript 5.9.3, 6.0.3 i 7.0.2. Dodatkowe wersje instalowałem wyłącznie w osobnych etapach Dockera, bez zapisywania ich do package.json ani package-lock.json projektu. Nie traktuję tego jako sprawdzenia wszystkich pozostałych zmian konkretnego PR.
+
+Po wysłaniu poprawki na main aktualizuję gałąź propozycji Dependabota, aby objęła poprawiony tsconfig.json. Dopiero wtedy ponownie oceniam wynik Actions i zgodność całego PR. Nie scalam propozycji z nieudanym sprawdzeniem budowania.
