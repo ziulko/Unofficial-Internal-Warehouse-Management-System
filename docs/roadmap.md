@@ -1,6 +1,6 @@
 # Plan rozwoju
 
-Ostatnia aktualizacja: 2026-12-06.
+Ostatnia aktualizacja: 2026-12-13.
 
 W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem. Wdrożone funkcje opisuję w [polskim README](../README.md), [angielskim README](../README.en.md) i [historii zmian](../Update.md).
 
@@ -19,14 +19,13 @@ W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem.
 | Do zaprojektowania | Najpierw doprecyzuję model danych, uprawnienia i przebieg procesu. |
 | Odłożone | Zachowuję kierunek rozwoju, ale nie włączam go do najbliższego etapu. |
 
-Nie oznaczam żadnej z poniższych pozycji jako będącej w realizacji. Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej funkcji, a odwołania do R01, R02 i kolejnych identyfikatorów jako zależności od planowanych prac.
+Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej funkcji, a odwołania do R02 i kolejnych identyfikatorów jako zależności od planowanych prac. Kopie zapasowe i odtwarzanie R01 wdrożyłem i opisałem w [instrukcji operatorskiej](backups.md). Harmonogram na danym serwerze aktywuję osobno, po uzgodnieniu okna serwisowego.
 
 ## Przegląd prac
 
 | ID | Co planuję | Priorytet | Status | Najważniejsze zależności |
 | --- | --- | --- | --- | --- |
-| R01 | Przygotuję kopie zapasowe i odtwarzanie | P0 | Do zaprojektowania | Korzystam z SQL Server, wolumenu załączników i prywatnej konfiguracji. |
-| R02 | Przygotuję HTTPS, monitoring i bezpieczne aktualizacje | P0 | Do zaprojektowania | Wykorzystam skonfigurowane CI i Docker Compose; szersze wdrożenie uzależnię od R01. |
+| R02 | Przygotuję HTTPS, monitoring i bezpieczne aktualizacje | P0 | Do zaprojektowania | Wykorzystam CI, Docker Compose oraz wdrożone kopie i sprawdzanie odtwarzania. |
 | R03 | Dodam kontrolowane zakończenie dostępu pracownika | P1 | Do zaprojektowania | Wykorzystam konta, zatrudnienie, wydania, zamówienia i kalendarz. |
 | R04 | Dodam inwentaryzację i zatwierdzane korekty | P1 | Do zaprojektowania | Oprę się na stanach, lokalizacjach, jednostkach i historii ruchów. |
 | R05 | Dodam przesunięcia między magazynami | P1 | Do zaprojektowania | Wykorzystam lokalizacje, dokumenty, ruchy i identyfikatory urządzeń. |
@@ -43,7 +42,7 @@ Nie oznaczam żadnej z poniższych pozycji jako będącej w realizacji. Zależno
 
 ## Jak planuję najbliższą kolejność
 
-1. Najpierw zaprojektuję R01 i R02 jako podstawę szerszego wdrożenia.
+1. Po wdrożeniu kopii i próby odtwarzania przygotuję R02 jako kolejny warunek szerszego wdrożenia.
 2. Jako niewielkie rozszerzenie istniejącego modułu mogę domknąć R06, bez przesuwania prac P0.
 3. Następnie zaprojektuję i wdrożę R04 oraz R05. Oba procesy sprawdzę również przy równoczesnych ruchach magazynowych.
 4. W ramach wysokiego priorytetu przygotuję R03, aby uporządkować odejścia i przekazanie otwartych spraw.
@@ -53,19 +52,11 @@ Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mog�
 
 ## Zakres i warunki ukończenia
 
-### R01. Kopie zapasowe i odtwarzanie
-
-- **Priorytet:** P0.
-- **Status:** Do zaprojektowania.
-- **Zależności:** Korzystam z istniejącej bazy SQL Server i wolumenu załączników. Ustalam wspólny punkt odtworzenia danych.
-- **Zakres:** Przygotuję harmonogram, retencję, kontrolę dostępu do kopii oraz sygnalizowanie błędów.
-- **Warunki ukończenia:** Automatycznie tworzę kopię bazy i potrzebnych plików. Odtwarzam je w oddzielnym środowisku i potwierdzam zgodność dokumentów, stanów, wydań i załączników. Zapisuję instrukcję odtworzenia oraz wynik próby. Kopii i haseł nie umieszczam w repozytorium.
-
 ### R02. HTTPS, monitoring i bezpieczne aktualizacje
 
 - **Priorytet:** P0.
 - **Status:** Do zaprojektowania.
-- **Zależności:** Wykorzystam obecne testy, obrazy aplikacji i Nginx. Szersze wdrożenie uzależnię od sprawdzonego odtworzenia R01.
+- **Zależności:** Wykorzystam obecne testy, obrazy aplikacji, Nginx i wdrożony mechanizm kopii z izolowanym odtwarzaniem. Sprawdzę konfigurację harmonogramu i odbiór statusu kopii na docelowym serwerze.
 - **Zakres:** Przygotuję sposób aktualizacji, HTTPS, kontrolę dostępności i raportowanie błędów. Budowanie i podstawowe testy CI skonfigurowałem już w [.github/workflows/ci.yml](../.github/workflows/ci.yml); wynik zdalny potwierdzę po wysłaniu konfiguracji.
 - **Warunki ukończenia:** Potwierdzam wynik CI na GitHub i rozszerzam sprawdzanie o uzgodnione scenariusze HTTP na izolowanej bazie. Sprawdzam brak sekretów w plikach przeznaczonych do publikacji. Dokumentuję aktualizację i powrót do poprzedniego obrazu, uwzględniając zgodność migracji. Sprawdzam HTTPS, bezpieczne ustawienia sesji i reakcję monitoringu na niedostępność aplikacji, bazy oraz błąd kopii.
 

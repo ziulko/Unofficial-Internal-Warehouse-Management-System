@@ -6,6 +6,8 @@ Opisuję tutaj narzędzia potrzebne do uruchomienia projektu. Biblioteki Java po
 
 Do uruchomienia kontenerowego potrzebuję Dockera z Compose oraz dostępnego SQL Server 2019. Przy lokalnej pracy nad kodem używam JDK 25, Maven 3.9 lub nowszego z linii 3.x oraz Node.js 24 z npm. Minimalna wersja Node określona w projekcie to 22.12.
 
+Do operatorskich kopii zapasowych instaluję dodatkowo Python 3.11 lub nowszy i zależności z tools/backups/requirements.txt w osobnym środowisku .local/backup-venv. Przygotowanie klucza, walidację, odtwarzanie i opcjonalny harmonogram opisuję w [instrukcji kopii](docs/backups.md). Pythona nie wymagam do samego uruchomienia interfejsu i backendu w Docker Compose.
+
 | Narzędzie | Gdzie pobieram |
 | --- | --- |
 | Docker | [Docker Desktop](https://www.docker.com/get-started/) lub [Docker Engine](https://docs.docker.com/engine/install/) |

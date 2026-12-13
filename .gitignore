@@ -35,6 +35,11 @@ id_dsa
 *.ldf
 *.dump
 *.backup
+*.uiwms-backup
+*.backup-key
+uiwms-restore-*/
+*.partial
+__pycache__/
 *.db
 *.sqlite
 *.sqlite3

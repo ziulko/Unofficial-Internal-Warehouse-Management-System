@@ -724,3 +724,16 @@ Data: 2026-12-06
 - Uzupełniłem instrukcję sprawdzania propozycji Dependabota po wysłaniu poprawki.
 
 Weryfikacja: npm run build przeszedł w Node.js 24 z TypeScript 5.9.3, 6.0.3 i 7.0.2. Zachowałem wymaganie przejścia CI przed scaleniem aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+
+## Update 51 - Szyfrowane kopie zapasowe i sprawdzone odtwarzanie
+
+Data: 2026-12-13
+
+- Wdrożyłem R01 jako narzędzie operatorskie tworzące wspólną kopię SQL Server, załączników i prywatnej konfiguracji. Na czas zbierania danych zatrzymuję backend i przełączam bazę na tylko do odczytu, a następnie przywracam poprzedni stan działania.
+- Zapisuję identyfikator, datę UTC, operatora, opis operacji, źródło, obrazy, liczniki tabel oraz rozmiary i SHA-256 plików. Chronię metadane razem z danymi w archiwum AES-256-GCM z oddzielnym kluczem.
+- Łączę COPY_ONLY, COMPRESSION i CHECKSUM SQL Server z bezstratną kompresją pakietu. Zachowuję pełne dane i dotychczasową deduplikację załączników. W lokalnej próbie cały pakiet z konfiguracją i plikami zajmował około 6,8 MiB przy 80 MiB przydzielonych plikom źródłowej bazy i około 5,9 MiB załączników. Wyniku nie traktuję jako gwarantowanego stopnia kompresji innych danych.
+- Dodałem kontrolę autentyczności, manifestu i plików, wybór kopii po identyfikatorze oraz odtwarzanie wyłącznie w nowym SQL Server i wolumenie. Wykonuję RESTORE VERIFYONLY, DBCC CHECKDB, porównanie liczników, hashy dokumentów i załączników oraz odtworzonego wolumenu.
+- Przygotowałem pełny cykl automatyczny, retencję sprawdzonych kopii, raporty sukcesu i błędów oraz jawnie aktywowany harmonogram Windows. Blokuję równoczesne kopie tej samej bazy i nie usuwam kopii bez udanej próby odtworzenia.
+- Zaktualizowałem obie wersje README, wymagania, roadmapę i [instrukcję kopii oraz odzyskiwania](docs/backups.md). Dodałem testy archiwów i izolowane odtwarzanie do CI oraz zależności Python do Dependabota. Kopie, klucz, raporty prywatne i dane robocze wykluczyłem z Git.
+
+Weryfikacja: wykonałem 7 testów jednostkowych, test Docker na sztucznych danych oraz pełny lokalny cykl kopii i odtworzenia aplikacji. Sprawdziłem także pusty katalog załączników, odtworzenie wcześniejszego stanu po zmianie źródła, błędny klucz, uszkodzenie bajtów, identyfikator kopii, ścieżki archiwum, retencję, przywracanie działania po błędzie kopii i składnię skryptów PowerShell. Dla lokalnej aplikacji potwierdziłem 82 tabele, odwołania do plików oraz kontrolę bajtów rzeczywistego wolumenu. Oryginalnej bazy nie nadpisałem. Harmonogramu nie aktywowałem, więc nie wprowadziłem codziennych przerw serwisowych. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.

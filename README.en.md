@@ -245,7 +245,7 @@ I keep only reviewed demonstration screenshots in docs/images. My tests use demo
 
 I keep unfinished work in the [roadmap with priorities, statuses, dependencies and completion criteria](docs/roadmap.md), currently written in Polish. I record completed changes separately in [Update.md](Update.md).
 
-Before wider deployment, I will prepare backups with a verified restore procedure, HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
+I implemented [encrypted database, attachment and configuration backups with isolated restore tests](docs/backups.md), documented in Polish. I record operator and timestamp metadata, use lossless compression, verify integrity and restore into a separate SQL Server. I provide an automated cycle, retention and optional Windows scheduling. Before wider deployment, I will prepare HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
 
 I will then complete calendar invitation responses and expand tool servicing, projects and costs, reports and email delivery. I leave QR codes, mobile workflows, WebSocket/STOMP, time tracking and OCR for later stages, following the dependencies in the roadmap.
 
@@ -259,6 +259,7 @@ The detailed documents linked below are currently in Polish.
 | --- | --- |
 | Setup and startup | [Requirements](requirements.md), [database](docs/database.md) |
 | Project design | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md) |
+| Business continuity | [Backups, validation, recovery and scheduling](docs/backups.md) |
 | Accounts and employees | [Authentication](docs/auth-employees.md), [account permissions](docs/account-lifecycle.md), [employee editing](docs/employee-editing.md) |
 | Organization and departments | [Hierarchy and groups](docs/organization-and-groups.md), [positions and permissions](docs/department-module.md), [bulk transfers](docs/bulk-position-transfers.md) |
 | Business operations | [Warehouse](docs/inventory.md), [orders and rules](docs/governance-and-orders.md), [PDF invoices](docs/invoices.md) |

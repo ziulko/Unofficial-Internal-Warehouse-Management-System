@@ -243,7 +243,7 @@ W docs/images przechowuję wyłącznie sprawdzone zrzuty na fikcyjnych danych. W
 
 Niewykonane prace utrzymuję w [roadmapie z priorytetami, statusami, zależnościami i warunkami ukończenia](docs/roadmap.md). Wdrożone zmiany zapisuję osobno w [Update.md](Update.md).
 
-Przed szerszym wdrożeniem przygotuję kopie zapasowe z próbą odtworzenia oraz HTTPS i monitoring. Automatyczne budowanie i podstawowe testy skonfigurowałem w GitHub Actions. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
+Wdrożyłem [szyfrowane kopie bazy, załączników i konfiguracji z próbą odtworzenia](docs/backups.md). Zachowuję metadane autora i daty, stosuję kompresję bezstratną, weryfikuję integralność i odtwarzam dane w izolowanym SQL Server. Udostępniam cykl automatyczny, retencję i opcjonalny harmonogram Windows. Przed szerszym wdrożeniem przygotuję HTTPS i monitoring. Automatyczne budowanie i testy skonfigurowałem w GitHub Actions. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
 
 W kolejnych etapach domknę zaproszenia kalendarza, rozwinę serwis narzędzi, projekty i koszty, raporty oraz e-maile. Kody QR, obsługę mobilną, WebSocket/STOMP, ewidencję czasu i OCR pozostawiam jako dalsze rozszerzenia, zgodnie z zależnościami opisanymi w roadmapie.
 
@@ -254,6 +254,7 @@ Obecny moduł faktur obejmuje archiwum i podgląd PDF. Zakres KSeF i pełnych pr
 | Temat | Gdzie opisuję szczegóły |
 | --- | --- |
 | Przygotowanie i uruchomienie | [Wymagania](requirements.md), [baza danych](docs/database.md) |
+| Ciągłość pracy | [Kopie zapasowe, walidacja, odtwarzanie i harmonogram](docs/backups.md) |
 | Budowa projektu | [Architektura](docs/architecture.md), [plan rozwoju](docs/roadmap.md) |
 | Konta i pracownicy | [Logowanie](docs/auth-employees.md), [prawa kont](docs/account-lifecycle.md), [edycja pracowników](docs/employee-editing.md) |
 | Organizacja i działy | [Hierarchia i grupy](docs/organization-and-groups.md), [stanowiska i prawa](docs/department-module.md), [przeniesienia zbiorowe](docs/bulk-position-transfers.md) |
