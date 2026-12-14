@@ -1,6 +1,6 @@
 # Bezpieczeństwo aplikacji i portfolio techniczne
 
-Stan opisu: 2026-12-06. Opieram opis na kodzie, konfiguracji i testach tego repozytorium. Rozróżniam wdrożone mechanizmy, dokumentację projektową i pomysły do laboratorium. Scenariusze testowe wykonuję na fikcyjnych danych, poza główną bazą.
+Stan opisu: 2026-12-14. Opieram opis na kodzie, konfiguracji i testach tego repozytorium. Rozróżniam wdrożone mechanizmy, dokumentację projektową i pomysły do laboratorium. Scenariusze testowe wykonuję na fikcyjnych danych, poza główną bazą.
 
 ## Jak odnoszę projekt do pracy w cyberbezpieczeństwie
 
@@ -18,6 +18,7 @@ Stan opisu: 2026-12-06. Opieram opis na kodzie, konfiguracji i testach tego repo
 
 ## Gdzie opisuję szczegóły
 
+- W [skanowaniu sekretów](gitleaks.md) opisuję Gitleaks, zakres historii Git i bezpieczne raporty CI. CodeQL, Trivy, ZAP i Dependency-Check mam zaplanowane w R16-R19 [roadmapy](../roadmap.md).
 - W [modelu zagrożeń](threat-model.md) opisuję aktywa, granice zaufania i zabezpieczenia.
 - W [monitorowaniu](monitoring.md) opisuję format logów, uprawnienia, retencję, odczyt i przykładowe zapytania.
 - W [obsłudze incydentów](incident-response.md) opisuję triage, procedury i raport po zdarzeniu.

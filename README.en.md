@@ -249,6 +249,8 @@ I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I bu
 
 ## How I keep private files separate
 
+I scan Git history with Gitleaks in the separate [Secret scanning workflow](.github/workflows/secrets.yml). I publish the result in the Actions summary and a report that omits secret values. I describe the scope and local command in the [Gitleaks guide](docs/security/gitleaks.md), written in Polish. I plan CodeQL, Trivy, OWASP ZAP and Dependency-Check in R16-R19 of the [roadmap](docs/roadmap.md).
+
 I include only the reviewed .env.example template with placeholder values. I keep real passwords and configuration locally. My [.gitignore](.gitignore) excludes environment files, .local data, raw artifacts, database backups, exports, user uploads, private keys and certificates.
 
 I keep only reviewed demonstration screenshots in docs/images. My tests use demonstration accounts and sample passwords restricted to the isolated environment. A .gitignore change does not automatically remove an already tracked file from Git history, so I also check tracked files and history before publishing.
