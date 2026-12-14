@@ -19,7 +19,7 @@ W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem.
 | Do zaprojektowania | Najpierw doprecyzuję model danych, uprawnienia i przebieg procesu. |
 | Odłożone | Zachowuję kierunek rozwoju, ale nie włączam go do najbliższego etapu. |
 
-Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej funkcji, a odwołania do R02 i kolejnych identyfikatorów jako zależności od planowanych prac. Kopie zapasowe i odtwarzanie R01 wdrożyłem i opisałem w [instrukcji operatorskiej](backups.md). Harmonogram na danym serwerze aktywuję osobno, po uzgodnieniu okna serwisowego.
+Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej funkcji, a odwołania do R02 i kolejnych identyfikatorów jako zależności od planowanych prac. Kopie zapasowe i odtwarzanie R01 wdrożyłem i opisałem w [instrukcji operatorskiej](backups.md) oraz [panelu kopii i planie awaryjnym](backup-panel.md). W serwisie agenta domyślnie uruchamiam kopię o 00:00 i przerwę do 01:00. Ustawienia zmieniam w Administracji.
 
 ## Przegląd prac
 
@@ -57,7 +57,7 @@ Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mog�
 - **Priorytet:** P0.
 - **Status:** Do zaprojektowania.
 - **Zależności:** Wykorzystam obecne testy, obrazy aplikacji, Nginx i wdrożony mechanizm kopii z izolowanym odtwarzaniem. Sprawdzę konfigurację harmonogramu i odbiór statusu kopii na docelowym serwerze.
-- **Zakres:** Przygotuję sposób aktualizacji, HTTPS, kontrolę dostępności i raportowanie błędów. Budowanie i podstawowe testy CI skonfigurowałem już w [.github/workflows/ci.yml](../.github/workflows/ci.yml); wynik zdalny potwierdzę po wysłaniu konfiguracji.
+- **Zakres:** Dokończę instalację zatwierdzonych wydań, powrót obrazów i danych, HTTPS, kontrolę dostępności i raportowanie błędów. Panel aktualizacji i porównanie commitów przygotowałem jako [szkielet](system-updates.md), z wyłączoną integracją prywatnego repozytorium i zablokowaną instalacją. Budowanie i podstawowe testy CI skonfigurowałem już w [.github/workflows/ci.yml](../.github/workflows/ci.yml); wynik zdalny potwierdzę po wysłaniu konfiguracji.
 - **Warunki ukończenia:** Potwierdzam wynik CI na GitHub i rozszerzam sprawdzanie o uzgodnione scenariusze HTTP na izolowanej bazie. Sprawdzam brak sekretów w plikach przeznaczonych do publikacji. Dokumentuję aktualizację i powrót do poprzedniego obrazu, uwzględniając zgodność migracji. Sprawdzam HTTPS, bezpieczne ustawienia sesji i reakcję monitoringu na niedostępność aplikacji, bazy oraz błąd kopii.
 
 ### R03. Kontrolowane zakończenie dostępu pracownika

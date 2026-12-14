@@ -36,7 +36,8 @@ public class CurrentAccess {
             salaryRead, salaryWrite, identity.employeeId(), identity.mustChangePassword(),
             canReset, privileged && permitted(identity.id(), "accounts.create"),
             privileged && permitted(identity.id(), "accounts.history.read"),
-            Boolean.TRUE.equals(jdbc.queryForObject("SELECT iam.is_full_administrator(?)",Boolean.class,identity.id())),identity.owner()?"OWNER":jdbc.queryForObject("SELECT org.employee_level(?)",String.class,identity.employeeId()));
+            Boolean.TRUE.equals(jdbc.queryForObject("SELECT iam.is_full_administrator(?)",Boolean.class,identity.id())),identity.owner()?"OWNER":jdbc.queryForObject("SELECT org.employee_level(?)",String.class,identity.employeeId()),
+            privileged && permitted(identity.id(),"backups.read"),privileged && permitted(identity.id(),"maintenance.access"));
     }
 
     private boolean permitted(long userId, String permission) {
@@ -54,5 +55,5 @@ public class CurrentAccess {
     public record SessionUser(long id, String username, String displayName, String role,
         boolean canViewEmployees, boolean canManageEmployees, boolean canCreateEmployees, boolean canReadCompensation, boolean canManageCompensation,
         Long employeeId, boolean mustChangePassword, boolean canResetPasswords, boolean canCreateAccounts,
-        boolean canReadAccountHistory, boolean canManageAccess,String organizationLevel) {}
+        boolean canReadAccountHistory, boolean canManageAccess,String organizationLevel,boolean canReadBackups,boolean canAccessMaintenance) {}
 }

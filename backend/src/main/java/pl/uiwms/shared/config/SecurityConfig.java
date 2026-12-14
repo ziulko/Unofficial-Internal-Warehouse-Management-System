@@ -14,6 +14,8 @@ import pl.uiwms.identity.AccountPrincipal;
 import pl.uiwms.securityevents.*;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import pl.uiwms.operations.*;
 
 @Configuration
 public class SecurityConfig {
@@ -21,14 +23,17 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, CurrentAccess access) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, CurrentAccess access, OperationsService operations) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/actuator/health", "/api/v1/system/info", "/api/v1/auth/csrf", "/api/v1/auth/login").permitAll()
+                .requestMatchers("/actuator/health", "/api/v1/system/info", "/api/v1/system/maintenance", "/api/v1/auth/csrf", "/api/v1/auth/login").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "OWNER")
                 .anyRequest().authenticated())
             .formLogin(form -> form.loginProcessingUrl("/api/v1/auth/login")
                 .successHandler((request, response, auth) -> {
+                    var state=operations.maintenance();var user=access.user(auth);
+                    if(Boolean.TRUE.equals(state.get("active"))&&(!Boolean.TRUE.equals(state.get("adminAllowed"))||!(user.role().equals("OWNER")||user.canAccessMaintenance()))){var session=request.getSession(false);if(session!=null)session.invalidate();org.springframework.security.core.context.SecurityContextHolder.clearContext();MaintenanceFilter.reject(response);return;}
+                    request.getSession().setAttribute("maintenanceEpoch",state.getOrDefault("epoch",""));
                     if(auth.getPrincipal() instanceof AccountPrincipal principal)SecurityEventContext.actor(principal.userId());
                     SecurityEventContext.mark(SecurityEventType.AUTH_LOGIN_SUCCEEDED,SecurityReason.AUTHENTICATED);
                     response.setStatus(204);
@@ -54,6 +59,7 @@ public class SecurityConfig {
                     response.sendError(403);
                 }))
             .addFilterAfter(new SecurityActorFilter(), SecurityContextHolderFilter.class)
+            .addFilterBefore(new MaintenanceFilter(operations,access),UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new AccountSessionFilter(access), AuthorizationFilter.class)
             .build();
     }

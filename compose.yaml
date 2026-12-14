@@ -7,7 +7,11 @@ x-logging: &local-logging
 services:
   backend:
     logging: *local-logging
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        APP_REVISION: ${UIWMS_BUILD_REVISION:-unknown}
+        APP_SOURCE_DIRTY: ${UIWMS_BUILD_DIRTY:-unknown}
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       DATABASE_USER: ${DATABASE_USER:?Set DATABASE_USER in .env}
@@ -19,16 +23,44 @@ services:
       CHAT_UPLOAD_DIR: /app/uploads/chat
       SECURITY_EVENT_RETENTION_DAYS: ${SECURITY_EVENT_RETENTION_DAYS:-90}
       SECURITY_EVENT_QUEUE_CAPACITY: ${SECURITY_EVENT_QUEUE_CAPACITY:-1000}
+      BACKUP_CONTROL_DIR: /app/backup-control
     volumes:
       - chat-files:/app/uploads
+      - ./.local/backup-control:/app/backup-control
     ports:
       - "127.0.0.1:8080:8080"
   frontend:
     logging: *local-logging
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        APP_REVISION: ${UIWMS_BUILD_REVISION:-unknown}
+        APP_SOURCE_DIRTY: ${UIWMS_BUILD_DIRTY:-unknown}
     ports:
       - "127.0.0.1:8088:80"
+    volumes:
+      - ./.local/backup-control/public:/var/lib/uiwms-maintenance:ro
     depends_on:
       - backend
+  backup-agent:
+    image: uiwms-backup-agent
+    build: ./tools/backups
+    restart: unless-stopped
+    logging: *local-logging
+    environment:
+      BACKUP_CONTROL_DIR: /control
+      BACKUP_KEY: /app/.local/operator.backup-key
+      BACKUP_CONFIG: /app/.env
+      BACKUP_OUTPUT: /app/backups
+      GITHUB_TOKEN_FILE: /run/uiwms-update-secrets/github-token
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./.env:/app/.env:ro
+      - ./.local/operator.backup-key:/app/.local/operator.backup-key:ro
+      - ./backups:/app/backups
+      - ./.local/backup-control:/control
+      - ./.local/backup-work:/app/.local/backup-work
+      - ./.local/recovery:/app/.local/recovery
+      - ./.local/update-secrets:/run/uiwms-update-secrets:ro
 volumes:
   chat-files:

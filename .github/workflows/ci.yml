@@ -17,7 +17,7 @@ jobs:
   backups:
     name: Backup archive / Python 3.11
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,6 +29,12 @@ jobs:
       - run: python -m unittest discover -s tools/backups -v
       - name: Restore a disposable SQL Server and uploads volume
         run: python tools/backups/integration.py
+      - name: Build images for the recovery panel lab
+        run: |
+          docker build -t uiwms-backend backend
+          docker build -t uiwms-backup-agent tools/backups
+      - name: Exercise maintenance, live recovery and console rollback
+        run: python tools/backups/integration_operations.py
 
   backend:
     name: Backend / Java 25

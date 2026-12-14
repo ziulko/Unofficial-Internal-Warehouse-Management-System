@@ -1,3 +1,4 @@
+import {displayText} from '@/lib/displayText';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, mutate } from '@/lib/api';
 import type { Options, Profile } from './employees';
@@ -31,15 +32,15 @@ export function EmployeeForm({ canManageCompensation, canCreateAccounts, canMana
     } catch (err) { setError(err instanceof Error ? err.message : 'Nie udało się zapisać pracownika.'); }
     finally { setPending(false); }
   }
-  return <section className="panel"><h2>Nowy pracownik</h2><p className="muted">Dane zatrudnienia, umowa i opcjonalne konto logowania.</p>{error && <p role="alert" className="form-error">{error}</p>}{!options ? <p role="status">{error ? 'Nie udało się pobrać słowników. Wróć i spróbuj ponownie.' : 'Ładowanie formularza…'}</p> : <form onSubmit={submit}>
+  return <section className="panel"><h2>Nowy pracownik</h2><p className="muted">Dane zatrudnienia, umowa i opcjonalne konto logowania.</p>{error && <p role="alert" className="form-error">{displayText(error)}</p>}{!options ? <p role="status">{displayText(error ? 'Nie udało się pobrać słowników. Wróć i spróbuj ponownie.' : 'Ładowanie formularza…')}</p> : <form onSubmit={submit}>
     <p className="muted">Nowe przypisanie stanowiska wymaga zatwierdzenia praw przez szefa działu w „Mój dział → Uprawnienia”. Samo utworzenie konta nie nadaje praw operacyjnych.</p><fieldset disabled={pending}><legend>Dane pracownika</legend><div className="form-grid">
       <label>Imię *<input name="firstName" required maxLength={100} pattern={namePattern} title="Litery, spacje, łączniki i apostrofy, bez cyfr" /></label><label>Nazwisko *<input name="lastName" required maxLength={100} pattern={namePattern} title="Litery, spacje, łączniki i apostrofy, bez cyfr" /></label>
       <label>E-mail<input name="email" type="email" maxLength={254} /><small>Adres musi być unikalny dla pracownika.</small></label><label>Data zatrudnienia *<input name="hiredOn" type="date" required /></label>
-      <label>Dział *<select name="departmentId" required value={departmentId} onChange={event=>{setDepartmentId(event.target.value);setPositionId('');}}><option value="" disabled>Wybierz dział</option>{options.departments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Stanowisko<select name="positionId" value={positionId} disabled={!departmentId} onChange={event=>setPositionId(event.target.value)}><option value="">Nieokreślone</option>{options.positions.filter(item=>String(item.departmentId)===departmentId).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><small>Stanowiska dodaje się w zakładce Mój dział.</small></label>
+      <label>Dział *<select name="departmentId" required value={departmentId} onChange={event=>{setDepartmentId(event.target.value);setPositionId('');}}><option value="" disabled>Wybierz dział</option>{options.departments.map(item => <option key={item.id} value={item.id}>{displayText(item.name)}</option>)}</select></label>
+      <label>Stanowisko<select name="positionId" value={positionId} disabled={!departmentId} onChange={event=>setPositionId(event.target.value)}><option value="">Nieokreślone</option>{options.positions.filter(item=>String(item.departmentId)===departmentId).map(item=><option key={item.id} value={item.id}>{displayText(item.name)}</option>)}</select><small>Stanowiska dodaje się w zakładce Mój dział.</small></label>
     </div></fieldset>
     <fieldset disabled={pending}><legend>Umowa</legend><div className="form-grid">
-      <label>Rodzaj umowy *<select name="contractTypeId" required defaultValue=""><option value="" disabled>Wybierz rodzaj</option>{options.contractTypes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label>Rodzaj umowy *<select name="contractTypeId" required defaultValue=""><option value="" disabled>Wybierz rodzaj</option>{options.contractTypes.map(item => <option key={item.id} value={item.id}>{displayText(item.name)}</option>)}</select></label>
       <label>Numer umowy *<input name="contractNumber" required maxLength={80} /></label>
       <label>Obowiązuje od *<input name="validFrom" type="date" required /></label><label>Obowiązuje do<input name="validTo" type="date" /></label>
       <label>Godziny tygodniowo<input name="weeklyHours" type="number" min="0.01" max="168" step="0.01" /></label>

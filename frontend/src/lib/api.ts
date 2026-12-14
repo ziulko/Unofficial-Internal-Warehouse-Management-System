@@ -13,6 +13,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const response = await fetch(`/api/v1${path}`, { ...options, credentials: 'same-origin' });
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { message?: string; code?: string };
+    if (body.code === 'MAINTENANCE') window.dispatchEvent(new Event('session-expired'));
     if (body.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event('password-change-required'));
     if (response.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('session-expired'));
     throw new ApiError(response.status, body.message || (response.status === 401 ? 'Nieprawidłowy login lub hasło.' : response.status === 403 ? 'Brak uprawnień. Odśwież stronę i spróbuj ponownie.' : 'Nie udało się wykonać operacji. Spróbuj ponownie.'));

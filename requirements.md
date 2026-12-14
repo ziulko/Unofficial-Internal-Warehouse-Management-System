@@ -16,6 +16,7 @@ Do operatorskich kopii zapasowych instaluję dodatkowo Python 3.11 lub nowszy i 
 | Node.js i npm | [Node.js](https://nodejs.org/en/download) |
 | SQL Server | [Microsoft](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-setup) |
 | Git | [Git](https://git-scm.com/downloads) |
+| Python 3.11 lub nowszy | [Python](https://www.python.org/downloads/), do przygotowania klucza i narzędzi operatorskich |
 
 Na Windows ustawiam JAVA_HOME i PATH. Po instalacji otwieram nowy terminal i sprawdzam wersje:
 

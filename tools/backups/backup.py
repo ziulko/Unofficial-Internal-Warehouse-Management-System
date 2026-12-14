@@ -175,7 +175,8 @@ def inventory(container, database):
     return json.loads(''.join(sql(container, statement).splitlines()))
 
 
-def create(args):
+@contextlib.contextmanager
+def source_lock(args):
     # Atomic Docker name reservation also serializes operators on different hosts
     # using the same Docker daemon. An interrupted run leaves a visible lock.
     identifier(args.database)
@@ -184,9 +185,14 @@ def create(args):
     image = inspect(args.sql_container)['Image']
     lock = docker('create', '--name', lock_name, '--network', 'none', '--label', 'uiwms.backup.lock=true', image).decode().strip()
     try:
-        return create_locked(args)
+        yield
     finally:
         docker('rm', '-v', lock)
+
+
+def create(args):
+    with source_lock(args):
+        return create_locked(args)
 
 
 def create_locked(args):

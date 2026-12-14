@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 
 export interface SessionUser {
+ canReadBackups:boolean; canAccessMaintenance:boolean;
  organizationLevel:string;
   id: number; username: string; displayName: string; role: 'ADMIN' | 'OWNER' | 'USER';
   canCreateEmployees:boolean; canViewEmployees: boolean; canManageEmployees: boolean; canReadCompensation: boolean; canManageCompensation: boolean;

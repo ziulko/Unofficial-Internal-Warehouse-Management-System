@@ -6,7 +6,7 @@
 
 I am developing an internal system that connects materials and tool management with the way a company is organized. I bring deliveries, issues, returns, purchase orders, employees, conversations and schedules together. I started the project as an unofficial tool used at work, and I have permission to present it in my CV.
 
-[Features](#features) | [Example workflow](#example-workflow) | [Gallery](#gallery) | [Technology](#technology) | [Getting started](#getting-started) | [Documentation](#documentation)
+[Features](#features) | [Example workflow](#example-workflow) | [Gallery](#gallery) | [Technology](#technology) | [Getting started](#getting-started) | [Roadmap](docs/roadmap.md) | [Documentation](#documentation)
 
 ## Features
 
@@ -178,6 +178,18 @@ I keep an existing .env instead of overwriting it. I leave passwords and local a
 
 ### 2. I start the application
 
+Before starting the backup agent for the first time, I prepare its private key using Python 3.11 or later. I keep an existing key and store a secure copy separately:
+
+```powershell
+if (-not (Test-Path .local/operator.backup-key -PathType Leaf)) {
+    python -m venv .local/backup-venv
+    .local/backup-venv/Scripts/python -m pip install -r tools/backups/requirements.txt
+    .local/backup-venv/Scripts/python tools/backups/backup.py keygen --key .local/operator.backup-key
+}
+```
+
+I then start the application and its agent. The default backup and maintenance window is 00:00-01:00 in Europe/Warsaw. I configure it in the [recovery panel](docs/backup-panel.md), documented in Polish.
+
 ```powershell
 docker compose up --build -d
 ```
@@ -245,9 +257,11 @@ I keep only reviewed demonstration screenshots in docs/images. My tests use demo
 
 I keep unfinished work in the [roadmap with priorities, statuses, dependencies and completion criteria](docs/roadmap.md), currently written in Polish. I record completed changes separately in [Update.md](Update.md).
 
-I implemented [encrypted database, attachment and configuration backups with isolated restore tests](docs/backups.md), documented in Polish. I record operator and timestamp metadata, use lossless compression, verify integrity and restore into a separate SQL Server. I provide an automated cycle, retention and optional Windows scheduling. Before wider deployment, I will prepare HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
+I implemented [encrypted database, attachment and configuration backups with isolated restore tests](docs/backups.md), documented in Polish. I record operator and timestamp metadata, use lossless compression, verify integrity and restore into a separate SQL Server. I provide an [admin backup and recovery panel](docs/backup-panel.md), documented in Polish, with archive selection, validation, confirmed recovery and owner-assigned permissions. A separate agent defaults to midnight backups and a 00:00-01:00 maintenance window in Europe/Warsaw. I support a one-time 24-hour postponement and console recovery. Before wider deployment, I will prepare HTTPS and monitoring. My operational priorities include stocktaking, transfers between warehouses and a controlled employee offboarding process.
 
 I will then complete calendar invitation responses and expand tool servicing, projects and costs, reports and email delivery. I leave QR codes, mobile workflows, WebSocket/STOMP, time tracking and OCR for later stages, following the dependencies in the roadmap.
+
+I also prepared an [update discovery scaffold](docs/system-updates.md) with image metadata and commit comparison. I keep private-repository discovery disabled and installation unavailable until the next implementation stage.
 
 The current invoice module provides a PDF archive and preview. I will agree the scope of KSeF integration and complete accounting workflows separately. I treat monthly conversions of hourly rates as estimates, rather than actual payroll calculations.
 
@@ -260,6 +274,7 @@ The detailed documents linked below are currently in Polish.
 | Setup and startup | [Requirements](requirements.md), [database](docs/database.md) |
 | Project design | [Architecture](docs/architecture.md), [roadmap](docs/roadmap.md) |
 | Business continuity | [Backups, validation, recovery and scheduling](docs/backups.md) |
+| Versions and deployment | [Update discovery scaffold and revision comparison](docs/system-updates.md), documented in Polish |
 | Accounts and employees | [Authentication](docs/auth-employees.md), [account permissions](docs/account-lifecycle.md), [employee editing](docs/employee-editing.md) |
 | Organization and departments | [Hierarchy and groups](docs/organization-and-groups.md), [positions and permissions](docs/department-module.md), [bulk transfers](docs/bulk-position-transfers.md) |
 | Business operations | [Warehouse](docs/inventory.md), [orders and rules](docs/governance-and-orders.md), [PDF invoices](docs/invoices.md) |
@@ -273,3 +288,5 @@ I record the clean-copy startup results and the scope of my sensitive-data check
 I release my own project code under the [MIT License](LICENSE). I permit its use, modification and distribution, including commercial use, provided that the copyright notice and license text are preserved. I provide the software without warranty under the terms of MIT.
 
 I leave the licenses of third-party libraries and other dependencies unchanged.
+
+I prepared some of the images and graphic elements used in this project with the help of AI.

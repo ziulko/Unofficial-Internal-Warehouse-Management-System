@@ -2,6 +2,8 @@
 
 Data aktualizacji: 2026-12-13.
 
+Panel administracyjny, aktywny harmonogram 00:00-01:00, kontrolowane przełączenie działającej bazy i plan B opisuję w [instrukcji panelu kopii](backup-panel.md). Poniżej zachowuję opis narzędzi podstawowych oraz niezależnego od źródła odtwarzania.
+
 ## Co obejmuję kopią
 
 Tworzę jeden zaszyfrowany plik .uiwms-backup. Zapisuję pełną kopię bazy SQL Server, cały wolumen /app/uploads, prywatny plik konfiguracji oraz efektywne zmienne środowiskowe backendu. W bazie zachowuję między innymi pracowników, uprawnienia, umowy, wynagrodzenia, stany, dokumenty magazynowe, wydania narzędzi, zamówienia, faktury PDF, wiadomości i audyt. Załączniki czatu zachowuję razem z ich przypisaniami w bazie.
@@ -86,11 +88,11 @@ Przed ponownym udostępnieniem aplikacji przygotowuję nowy login runtime i migr
 
 Następnie przygotowuję odrębny projekt Compose z odtworzonym wolumenem, nowymi danymi połączenia i APP_BOOTSTRAP_ENABLED=false. Podłączam SQL do prywatnej sieci tego projektu, uzgadniam nazwy i porty, sprawdzam health, logowanie, uprawnienia oraz odczyt dokumentów i plików. Dopiero po sprawdzeniu przełączam ruch użytkowników. Haseł pracowników i przydziałów uprawnień nie zmieniam podczas samego restore. Sesje pamięciowe wymagają ponownego logowania.
 
-Automatyzuję odzyskanie danych do izolowanego środowiska. Przełączenie działającego wdrożenia, loginów SQL, DNS i HTTPS pozostawiam kontrolowaną operacją operatorską, powiązaną z R02. Nie odtwarzam SQL Agent, loginów z master, kluczy TDE ani zewnętrznych usług. Bazę z TDE odrzucam podczas tworzenia, dopóki nie przygotuję osobnej obsługi certyfikatów.
+Automatyzuję odzyskanie danych do izolowanego środowiska. W panelu i recovery.py automatyzuję także kontrolowane przywrócenie działającej bazy oraz plików z zabezpieczeniem poprzedniego stanu. Podłączenie całkowicie nowego serwera SQL, DNS i HTTPS pozostawiam kontrolowaną operacją operatorską, powiązaną z R02. Nie odtwarzam SQL Agent, loginów z master, kluczy TDE ani zewnętrznych usług. Bazę z TDE odrzucam podczas tworzenia, dopóki nie przygotuję osobnej obsługi certyfikatów.
 
 ## Jak ustawiam harmonogram i retencję
 
-Na Windows mogę jawnie zarejestrować zadanie dzienne, przykładowo na 02:00 czasu lokalnego:
+W obecnym Compose korzystam z harmonogramu agenta i ustawiam go w panelu. Poniższe zadanie Windows zachowuję jako alternatywę dla wdrożenia bez agenta. Nie uruchamiam obu harmonogramów jednocześnie. Na Windows mogę jawnie zarejestrować zadanie dzienne, przykładowo na 02:00 czasu lokalnego:
 
 ```powershell
 tools/backups/Register-BackupTask.ps1 -At '02:00' -KeepCount 14 -AllowMaintenance
@@ -98,7 +100,7 @@ tools/backups/Register-BackupTask.ps1 -At '02:00' -KeepCount 14 -AllowMaintenanc
 
 Rejestruję zadanie na bieżącego użytkownika, bez zapisywania jego hasła. Potrzebuję zalogowanego operatora i działającego Docker Desktop. Pominiętej operacji nocnej nie uruchamiam automatycznie w godzinach pracy. Równoległe uruchomienia tego zadania ignoruję. Istniejącego zadania o tej nazwie nie nadpisuję. Dla stale działającego serwera mogę wywoływać cycle z jego harmonogramu, w uzgodnionym oknie serwisowym i z chronionym kluczem.
 
-Nie rejestruję zadania automatycznie podczas instalacji ani testów projektu. W tej aktualizacji sprawdziłem ręcznie pełny cykl, ale nie włączyłem cyklicznych przerw w lokalnej aplikacji.
+Zadania Windows nie rejestruję automatycznie. W serwisie backup-agent domyślnie włączam kopię o 00:00 i przerwę do 01:00 w strefie Europe/Warsaw. Ten harmonogram działa po uruchomieniu agenta i prawidłowym przygotowaniu klucza.
 
 Retencję wykonuję po pomyślnym teście nowej kopii. Zachowuję co najmniej dwie, domyślnie czternaście, najnowszych sprawdzonych kopii według daty z uwierzytelnionego manifestu. Przed usunięciem starszej kopii ponownie weryfikuję jej autentyczność i pliki oraz zgodność raportu z hashem archiwum. Kopii bez raportu udanego restore, zmodyfikowanych, wykonanych innym kluczem ani dowiązań nie usuwam automatycznie. Osobne katalogi kopii stosuję dla różnych wdrożeń. Liczbę zachowanych kopii odróżniam od liczby dni, jeśli wykonuję więcej operacji dziennie.
 

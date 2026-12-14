@@ -6,7 +6,7 @@
 
 Rozwijam wewnętrzny system, który łączy przepływ materiałów i narzędzi z organizacją firmy. W jednym miejscu obsługuję dostawy, wydania, zwroty, zamówienia, pracowników, rozmowy i terminy. Projekt rozpocząłem jako nieoficjalne narzędzie używane w pracy. Mam zgodę na pokazanie go w CV.
 
-[Możliwości](#możliwości) | [Przykład pracy](#przykład-pracy) | [Galeria](#galeria) | [Technologie](#technologie) | [Uruchomienie](#uruchomienie) | [Dokumentacja](#dokumentacja)
+[Możliwości](#możliwości) | [Przykład pracy](#przykład-pracy) | [Galeria](#galeria) | [Technologie](#technologie) | [Uruchomienie](#uruchomienie) | [Roadmapa](docs/roadmap.md) | [Dokumentacja](#dokumentacja)
 
 ## Możliwości
 
@@ -176,6 +176,18 @@ Istniejącego .env nie nadpisuję. Hasła i lokalne dane dostępowe pozostawiam 
 
 ### 2. Uruchamiam aplikację
 
+Przed pierwszym startem agenta przygotowuję klucz kopii. Do tego jednorazowego kroku potrzebuję Pythona 3.11 lub nowszego. Istniejącego klucza nie zastępuję i przechowuję jego bezpieczną kopię poza komputerem:
+
+```powershell
+if (-not (Test-Path .local/operator.backup-key -PathType Leaf)) {
+    python -m venv .local/backup-venv
+    .local/backup-venv/Scripts/python -m pip install -r tools/backups/requirements.txt
+    .local/backup-venv/Scripts/python tools/backups/backup.py keygen --key .local/operator.backup-key
+}
+```
+
+Następnie uruchamiam aplikację i agenta. Domyślną kopię oraz przerwę 00:00-01:00 w strefie Europe/Warsaw zmieniam w [panelu kopii](docs/backup-panel.md).
+
 ```powershell
 docker compose up --build -d
 ```
@@ -243,9 +255,11 @@ W docs/images przechowuję wyłącznie sprawdzone zrzuty na fikcyjnych danych. W
 
 Niewykonane prace utrzymuję w [roadmapie z priorytetami, statusami, zależnościami i warunkami ukończenia](docs/roadmap.md). Wdrożone zmiany zapisuję osobno w [Update.md](Update.md).
 
-Wdrożyłem [szyfrowane kopie bazy, załączników i konfiguracji z próbą odtworzenia](docs/backups.md). Zachowuję metadane autora i daty, stosuję kompresję bezstratną, weryfikuję integralność i odtwarzam dane w izolowanym SQL Server. Udostępniam cykl automatyczny, retencję i opcjonalny harmonogram Windows. Przed szerszym wdrożeniem przygotuję HTTPS i monitoring. Automatyczne budowanie i testy skonfigurowałem w GitHub Actions. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
+Wdrożyłem [szyfrowane kopie bazy, załączników i konfiguracji z próbą odtworzenia](docs/backups.md). Zachowuję metadane autora i daty, stosuję kompresję bezstratną, weryfikuję integralność i odtwarzam dane w izolowanym SQL Server. W Administracji udostępniam [Kopie i odzyskiwanie](docs/backup-panel.md): listę archiwów, walidację, potwierdzane odtwarzanie i uprawnienia nadawane przez właściciela. Osobny agent domyślnie wykonuje kopię o 00:00 i utrzymuje przerwę do 01:00. Dodaję jednorazowe odroczenie o 24 godziny i odtwarzanie awaryjne z konsoli. Przed szerszym wdrożeniem przygotuję HTTPS i monitoring. Automatyczne budowanie i testy skonfigurowałem w GitHub Actions. W procesach magazynowych priorytetowo rozwinę inwentaryzację i przesunięcia między magazynami. Uporządkuję też zakończenie dostępu odchodzącego pracownika.
 
 W kolejnych etapach domknę zaproszenia kalendarza, rozwinę serwis narzędzi, projekty i koszty, raporty oraz e-maile. Kody QR, obsługę mobilną, WebSocket/STOMP, ewidencję czasu i OCR pozostawiam jako dalsze rozszerzenia, zgodnie z zależnościami opisanymi w roadmapie.
+
+Przygotowałem także [szkielet aktualizacji systemu](docs/system-updates.md) z metadanymi obrazów i porównywaniem commitów. Integrację prywatnego repozytorium pozostawiam wyłączoną, a instalację aktualizacji nieaktywną do kolejnego etapu.
 
 Obecny moduł faktur obejmuje archiwum i podgląd PDF. Zakres KSeF i pełnych procesów księgowych uzgodnię oddzielnie. Miesięczne przeliczenie stawki godzinowej traktuję jako szacunek, a nie rzeczywistą listę płac.
 
@@ -254,7 +268,8 @@ Obecny moduł faktur obejmuje archiwum i podgląd PDF. Zakres KSeF i pełnych pr
 | Temat | Gdzie opisuję szczegóły |
 | --- | --- |
 | Przygotowanie i uruchomienie | [Wymagania](requirements.md), [baza danych](docs/database.md) |
-| Ciągłość pracy | [Kopie zapasowe, walidacja, odtwarzanie i harmonogram](docs/backups.md) |
+| Ciągłość pracy | [Kopie zapasowe i walidacja](docs/backups.md), [panel, przerwy i plan B](docs/backup-panel.md) |
+| Wersje i wdrożenia | [Szkielet aktualizacji i porównanie z repozytorium](docs/system-updates.md) |
 | Budowa projektu | [Architektura](docs/architecture.md), [plan rozwoju](docs/roadmap.md) |
 | Konta i pracownicy | [Logowanie](docs/auth-employees.md), [prawa kont](docs/account-lifecycle.md), [edycja pracowników](docs/employee-editing.md) |
 | Organizacja i działy | [Hierarchia i grupy](docs/organization-and-groups.md), [stanowiska i prawa](docs/department-module.md), [przeniesienia zbiorowe](docs/bulk-position-transfers.md) |
@@ -269,3 +284,5 @@ Wyniki próby z czystej kopii i zakres sprawdzenia prywatnych danych zapisuję w
 Udostępniam własny kod projektu na licencji [MIT](LICENSE). Pozwalam na jego używanie, modyfikowanie i rozpowszechnianie, również komercyjnie, pod warunkiem zachowania informacji o prawach autorskich i treści licencji. Oprogramowanie udostępniam bez gwarancji, zgodnie z warunkami MIT.
 
 Licencje zewnętrznych bibliotek i pozostałych zależności pozostawiam bez zmian.
+
+Część zdjęć i elementów graficznych wykorzystanych w projekcie przygotowałem z pomocą AI.

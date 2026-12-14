@@ -737,3 +737,37 @@ Data: 2026-12-13
 - Zaktualizowałem obie wersje README, wymagania, roadmapę i [instrukcję kopii oraz odzyskiwania](docs/backups.md). Dodałem testy archiwów i izolowane odtwarzanie do CI oraz zależności Python do Dependabota. Kopie, klucz, raporty prywatne i dane robocze wykluczyłem z Git.
 
 Weryfikacja: wykonałem 7 testów jednostkowych, test Docker na sztucznych danych oraz pełny lokalny cykl kopii i odtworzenia aplikacji. Sprawdziłem także pusty katalog załączników, odtworzenie wcześniejszego stanu po zmianie źródła, błędny klucz, uszkodzenie bajtów, identyfikator kopii, ścieżki archiwum, retencję, przywracanie działania po błędzie kopii i składnię skryptów PowerShell. Dla lokalnej aplikacji potwierdziłem 82 tabele, odwołania do plików oraz kontrolę bajtów rzeczywistego wolumenu. Oryginalnej bazy nie nadpisałem. Harmonogramu nie aktywowałem, więc nie wprowadziłem codziennych przerw serwisowych. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+
+## Update 52 - Panel kopii, przerwy techniczne i awaryjne odzyskiwanie
+
+Data: 2026-12-13
+
+- Dodałem w Administracji sekcję Kopie i odzyskiwanie z listą archiwów, datami, autorami, rozmiarami i wynikami walidacji. Wybieram tam kopię do sprawdzenia lub odtworzenia, a wynik operacji i historię odczytuję w osobnej zakładce.
+- Wprowadziłem pięć niedelegowalnych uprawnień w migracji V36: podgląd, tworzenie i walidację, odtwarzanie, harmonogram oraz dostęp techniczny podczas przerwy. Właściciel nadaje je administratorom oddzielnie. Operacje potwierdzam aktualnym hasłem, a odtwarzanie także identyfikatorem archiwum.
+- Uruchomiłem oddzielnego agenta kopii bez publicznego portu. Backend przekazuje mu zlecenia przez kontrolowany katalog, a Nginx udostępnia publiczny komunikat także przy zatrzymanym backendzie. Klucza i dostępu do Docker socket nie przekazuję backendowi.
+- Włączyłem domyślną kopię o 00:00 i przerwę do 01:00 w strefie Europe/Warsaw. Odbieram ważność wcześniejszym sesjom i blokuję logowanie podczas operacji. Po sukcesie dopuszczam tylko właściciela i administratorów z prawem dostępu technicznego, aż zakończy się całe okno.
+- Dodałem zmianę godziny, długości przerwy i retencji oraz jednorazowe odroczenie najbliższego terminu o 24 godziny. Po błędzie utrzymuję blokadę do sprawdzenia usług. Nie uruchamiam zaległej nocnej przerwy w środku dnia.
+- Przy odtwarzaniu najpierw sprawdzam kopię w izolacji, tworzę świeże zabezpieczenie obecnego stanu i zachowuję poprzednią bazę oraz pliki. Po przełączeniu sprawdzam backend. Przy błędzie próbuję wrócić do poprzedniego stanu.
+- Przygotowałem konsolowy plan B do odtworzenia wskazanego archiwum, pracy z zatrzymanym backendem, cofnięcia ostatniego przełączenia i kontrolowanego zwolnienia blokady. Dodałem instrukcję dla awarii źródłowego SQL Servera.
+- Zaktualizowałem obie wersje README, wymagania, dokumentację kopii, roadmapę i CI. W .local zachowuję prywatne ustawienia, dzienniki odzyskiwania i diagnostykę. Niczego nie wysłałem na GitHub.
+
+Weryfikacja: wykonałem 17 testów Python, testy JUnit wraz z nowymi scenariuszami filtra przerwy, budowanie React/TypeScript i agenta oraz pełny test aplikacji na nowej bazie z losowymi danymi dostępowymi. Potwierdziłem brak domyślnych uprawnień administratora, ponowne uwierzytelnienie, wylogowanie, blokadę pracownika, dostęp właściciela po kopii, utworzenie i odtworzenie archiwum oraz powrót z konsoli. Lokalnie uruchomiłem panel i agenta, potwierdziłem health UP oraz poprawną konfigurację Nginx. Działającej bazy nie cofałem podczas testów.
+
+## Update 53 - Szkielet aktualizacji i porównanie wersji
+
+Data: 2026-12-13
+
+- Dodałem w Administracji Aktualizacje systemu. Pokazuję wersje uruchomionych komponentów, commity, lokalne zmiany i stan integracji repozytorium.
+- Przygotowałem odczyt gałęzi main i przyszłych wydań z repozytorium ziulko/Unofficial-Internal-Warehouse-Management-System. Rozróżniam zgodny commit, różny commit, mieszane wersje, zmiany lokalne i brak możliwości porównania. Tag wydania rozwiązuję do rzeczywistego SHA.
+- Dodałem metadane do obrazów i skrypt Build-Local.ps1, który przekazuje commit oraz informację o niezatwierdzonych zmianach. Nie potwierdzam zgodności na podstawie samego numeru 0.1.0.
+- Zgodnie z zakresem szkieletowym pozostawiłem integrację prywatnego repozytorium wyłączoną. Nie wymagam teraz tokenu. Instalację blokuję w interfejsie i API, gdzie zwracam HTTP 501. Nie pobieram ani nie wdrażam wydań z GitHuba.
+- Przygotowałem opcjonalny odczyt tokenu przez agenta z prywatnego pliku i zablokowałem przekierowania zapytań z poświadczeniem. Token nie trafia do panelu ani repozytorium.
+- Opisałem dalszą implementację zatwierdzania wydania, manifestu, przerwy, kopii, migracji i powrotu do poprzedniego wdrożenia. Zachowałem te prace w R02 i dodałem odnośniki w obu wersjach README.
+
+Weryfikacja: wykonałem 25 testów Python, budowanie backendu z JUnit, frontend React/TypeScript oraz test API na izolowanej aplikacji. Sprawdziłem porównanie commitów, brak dostępu i wydania, brak ruchu sieciowego przy wyłączonej integracji, token wyłącznie w nagłówku i blokadę instalacji bez zlecenia zmieniającego wdrożenie. Nie sprawdzałem aktualności prywatnego repozytorium na żywo. Nie utworzyłem wydania ani nie wysłałem zmian na GitHub.
+
+## Update 54 - Poprawki graficzne
+
+Data: 2026-12-14
+
+- Wprowadziłem poprawki graficzne.
