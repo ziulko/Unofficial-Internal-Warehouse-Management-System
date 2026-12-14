@@ -665,11 +665,11 @@ Weryfikacja: potwierdziłem HTTP 200 interfejsu i API, stan UP, pierwsze logowan
 Data: 2026-12-02
 
 - Dodałem pełną treść licencji MIT w głównym pliku LICENSE.
-- Jako oznaczenie autora wpisałem Jakub, zgodnie z lokalną konfiguracją Git, i rok 2026.
+- W licencji podałem swoje imię, Jakub, oraz rok 2026.
 - W polskim i angielskim README opisałem warunki wykorzystania kodu oraz dodałem odnośnik do licencji.
 - Zachowałem odrębne licencje zależności i uaktualniłem informację o wyborze licencji w raporcie kontroli publikacji.
 
-Weryfikacja: sprawdziłem treść pliku, oznaczenie autora, odnośniki i spójność obu README. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+Weryfikacja: sprawdziłem treść pliku, oznaczenie autora, odnośniki i spójność obu README.
 
 ## Update 48 - GitHub Actions i Dependabot
 
@@ -681,7 +681,7 @@ Data: 2026-12-02
 - Dodałem cotygodniowe propozycje aktualizacji Maven, npm, obrazów Docker i GitHub Actions przez Dependabota.
 - Uzupełniłem oba README, instrukcję CI i pozostały zakres przygotowania wdrożenia w roadmapie.
 
-Weryfikacja: lokalnie potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu, wszystkie 33 migracje, walidację Flyway, oba scenariusze SQL, kontrolę workflow przez actionlint oraz walidację konfiguracji Dependabota względem schematu JSON. Zdalne wykonanie potwierdzę dopiero po wysłaniu konfiguracji. Nie utworzyłem commita, release ani nie wysłałem zmian na GitHub.
+Weryfikacja: lokalnie potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu, wszystkie 33 migracje, walidację Flyway, oba scenariusze SQL, kontrolę workflow przez actionlint oraz walidację konfiguracji Dependabota względem schematu JSON.
 
 ## Update 49 - Deduplikacja załączników czatu
 
@@ -696,7 +696,7 @@ Data: 2026-12-03
 - Przywróciłem mapowanie CHAT_UPLOAD_DIR i interwałów sprzątania, którego brakowało w bieżącej konfiguracji.
 - Uzupełniłem oba README, dokumentację komunikatora i bazy oraz testy JUnit i HTTP na izolowanym środowisku.
 
-Weryfikacja: zbudowałem backend, wykonałem 11 testów JUnit, migracje V1-V34, walidację Flyway i oba scenariusze SQL. Uruchomiłem także pełną regresję messaging.mjs, w tym plik 10 MiB i echo. Scenariuszem chat-deduplication.mjs potwierdziłem różne nazwy i MIME, rozdzielenie uprawnień, równoczesne wysłania, odwrotną kolejność plików, weryfikację starszych obiektów, sfałszowane metadane, uszkodzony plik, wycofanie transakcji, zakładki, ostatnie przypisanie i wyścig ze sprzątaniem. Po scenariuszu nie pozostały jego obiekty SQL ani fizyczne pliki. Uruchomiłem lokalny backend z V34 i potwierdziłem stan UP oraz HTTP 200 interfejsu i API. Porównałem liczniki użytkowników, wiadomości, obiektów plików i przypisań oraz sumę kontrolną istniejących przypisań; nie zmieniły się podczas aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+Weryfikacja: zbudowałem backend, wykonałem 11 testów JUnit, migracje V1-V34, walidację Flyway i oba scenariusze SQL. Uruchomiłem także pełną regresję messaging.mjs, w tym plik 10 MiB i echo. Scenariuszem chat-deduplication.mjs potwierdziłem różne nazwy i MIME, rozdzielenie uprawnień, równoczesne wysłania, odwrotną kolejność plików, weryfikację starszych obiektów, sfałszowane metadane, uszkodzony plik, wycofanie transakcji, zakładki, ostatnie przypisanie i wyścig ze sprzątaniem. Po scenariuszu nie pozostały jego obiekty SQL ani fizyczne pliki. Uruchomiłem lokalny backend z V34 i potwierdziłem stan UP oraz HTTP 200 interfejsu i API. Porównałem liczniki użytkowników, wiadomości, obiektów plików i przypisań oraz sumę kontrolną istniejących przypisań; nie zmieniły się podczas aktualizacji.
 
 ## Update 50 - Rejestr zdarzeń bezpieczeństwa i dokumentacja analizy incydentów
 
@@ -712,7 +712,7 @@ Data: 2026-12-06
 - Udostępniłem Invoke-SecurityLab.ps1 do odtworzenia osobnego laboratorium na losowych hasłach i fikcyjnych danych.
 - Zaktualizowałem oba README, wymagania, architekturę, bazę, opis CI i dalszą roadmapę.
 
-Weryfikacja: zbudowałem backend i frontend, wykonałem 34 testy JUnit, migracje V1-V35, testy SQL i nginx -t. Publiczny skrypt laboratorium przeszedł od pustej bazy do testów HTTP, prywatności logów, awarii zapisu audytu, retencji, korelacji proxy i regresji deduplikacji. Uruchomiłem lokalnie V35, potwierdziłem stan UP i zapis nowego zdarzenia po przejściu przez Nginx oraz porównałem wybrane liczniki danych biznesowych i przypisania plików. Nie zmieniły się podczas aktualizacji. Nie przedstawiam tych scenariuszy jako rzeczywistych incydentów produkcyjnych ani dowodu wdrożenia SIEM. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+Weryfikacja: zbudowałem backend i frontend, wykonałem 34 testy JUnit, migracje V1-V35, testy SQL i nginx -t. Publiczny skrypt laboratorium przeszedł od pustej bazy do testów HTTP, prywatności logów, awarii zapisu audytu, retencji, korelacji proxy i regresji deduplikacji. Uruchomiłem lokalnie V35, potwierdziłem stan UP i zapis nowego zdarzenia po przejściu przez Nginx oraz porównałem wybrane liczniki danych biznesowych i przypisania plików. Nie zmieniły się podczas aktualizacji. Nie przedstawiam tych scenariuszy jako rzeczywistych incydentów produkcyjnych ani dowodu wdrożenia SIEM.
 
 ## Hotfix 48.1 - Zgodność konfiguracji TypeScript z aktualizacjami Dependabota
 
@@ -723,7 +723,7 @@ Data: 2026-12-06
 - Sprawdziłem pełne budowanie z obecną i nowszymi wersjami TypeScript, bez zmieniania zależności projektu i lockfile.
 - Uzupełniłem instrukcję sprawdzania propozycji Dependabota po wysłaniu poprawki.
 
-Weryfikacja: npm run build przeszedł w Node.js 24 z TypeScript 5.9.3, 6.0.3 i 7.0.2. Zachowałem wymaganie przejścia CI przed scaleniem aktualizacji. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+Weryfikacja: npm run build przeszedł w Node.js 24 z TypeScript 5.9.3, 6.0.3 i 7.0.2. Zachowałem wymaganie przejścia CI przed scaleniem aktualizacji.
 
 ## Update 51 - Szyfrowane kopie zapasowe i sprawdzone odtwarzanie
 
@@ -736,7 +736,7 @@ Data: 2026-12-13
 - Przygotowałem pełny cykl automatyczny, retencję sprawdzonych kopii, raporty sukcesu i błędów oraz jawnie aktywowany harmonogram Windows. Blokuję równoczesne kopie tej samej bazy i nie usuwam kopii bez udanej próby odtworzenia.
 - Zaktualizowałem obie wersje README, wymagania, roadmapę i [instrukcję kopii oraz odzyskiwania](docs/backups.md). Dodałem testy archiwów i izolowane odtwarzanie do CI oraz zależności Python do Dependabota. Kopie, klucz, raporty prywatne i dane robocze wykluczyłem z Git.
 
-Weryfikacja: wykonałem 7 testów jednostkowych, test Docker na sztucznych danych oraz pełny lokalny cykl kopii i odtworzenia aplikacji. Sprawdziłem także pusty katalog załączników, odtworzenie wcześniejszego stanu po zmianie źródła, błędny klucz, uszkodzenie bajtów, identyfikator kopii, ścieżki archiwum, retencję, przywracanie działania po błędzie kopii i składnię skryptów PowerShell. Dla lokalnej aplikacji potwierdziłem 82 tabele, odwołania do plików oraz kontrolę bajtów rzeczywistego wolumenu. Oryginalnej bazy nie nadpisałem. Harmonogramu nie aktywowałem, więc nie wprowadziłem codziennych przerw serwisowych. Nie utworzyłem commita ani nie wysłałem zmian na GitHub.
+Weryfikacja: wykonałem 7 testów jednostkowych, test Docker na sztucznych danych oraz pełny lokalny cykl kopii i odtworzenia aplikacji. Sprawdziłem także pusty katalog załączników, odtworzenie wcześniejszego stanu po zmianie źródła, błędny klucz, uszkodzenie bajtów, identyfikator kopii, ścieżki archiwum, retencję, przywracanie działania po błędzie kopii i składnię skryptów PowerShell. Dla lokalnej aplikacji potwierdziłem 82 tabele, odwołania do plików oraz kontrolę bajtów rzeczywistego wolumenu. Oryginalnej bazy nie nadpisałem. Harmonogramu nie aktywowałem, więc nie wprowadziłem codziennych przerw serwisowych.
 
 ## Update 52 - Panel kopii, przerwy techniczne i awaryjne odzyskiwanie
 
@@ -749,7 +749,7 @@ Data: 2026-12-13
 - Dodałem zmianę godziny, długości przerwy i retencji oraz jednorazowe odroczenie najbliższego terminu o 24 godziny. Po błędzie utrzymuję blokadę do sprawdzenia usług. Nie uruchamiam zaległej nocnej przerwy w środku dnia.
 - Przy odtwarzaniu najpierw sprawdzam kopię w izolacji, tworzę świeże zabezpieczenie obecnego stanu i zachowuję poprzednią bazę oraz pliki. Po przełączeniu sprawdzam backend. Przy błędzie próbuję wrócić do poprzedniego stanu.
 - Przygotowałem konsolowy plan B do odtworzenia wskazanego archiwum, pracy z zatrzymanym backendem, cofnięcia ostatniego przełączenia i kontrolowanego zwolnienia blokady. Dodałem instrukcję dla awarii źródłowego SQL Servera.
-- Zaktualizowałem obie wersje README, wymagania, dokumentację kopii, roadmapę i CI. W .local zachowuję prywatne ustawienia, dzienniki odzyskiwania i diagnostykę. Niczego nie wysłałem na GitHub.
+- Zaktualizowałem obie wersje README, wymagania, dokumentację kopii, roadmapę i CI. W .local zachowuję prywatne ustawienia, dzienniki odzyskiwania i diagnostykę.
 
 Weryfikacja: wykonałem 17 testów Python, testy JUnit wraz z nowymi scenariuszami filtra przerwy, budowanie React/TypeScript i agenta oraz pełny test aplikacji na nowej bazie z losowymi danymi dostępowymi. Potwierdziłem brak domyślnych uprawnień administratora, ponowne uwierzytelnienie, wylogowanie, blokadę pracownika, dostęp właściciela po kopii, utworzenie i odtworzenie archiwum oraz powrót z konsoli. Lokalnie uruchomiłem panel i agenta, potwierdziłem health UP oraz poprawną konfigurację Nginx. Działającej bazy nie cofałem podczas testów.
 
@@ -760,14 +760,24 @@ Data: 2026-12-13
 - Dodałem w Administracji Aktualizacje systemu. Pokazuję wersje uruchomionych komponentów, commity, lokalne zmiany i stan integracji repozytorium.
 - Przygotowałem odczyt gałęzi main i przyszłych wydań z repozytorium ziulko/Unofficial-Internal-Warehouse-Management-System. Rozróżniam zgodny commit, różny commit, mieszane wersje, zmiany lokalne i brak możliwości porównania. Tag wydania rozwiązuję do rzeczywistego SHA.
 - Dodałem metadane do obrazów i skrypt Build-Local.ps1, który przekazuje commit oraz informację o niezatwierdzonych zmianach. Nie potwierdzam zgodności na podstawie samego numeru 0.1.0.
-- Zgodnie z zakresem szkieletowym pozostawiłem integrację prywatnego repozytorium wyłączoną. Nie wymagam teraz tokenu. Instalację blokuję w interfejsie i API, gdzie zwracam HTTP 501. Nie pobieram ani nie wdrażam wydań z GitHuba.
+- Na tym etapie pozostawiłem integrację prywatnego repozytorium wyłączoną. Nie wymagam teraz tokenu. Instalację blokuję w interfejsie i API, gdzie zwracam HTTP 501. Nie pobieram ani nie wdrażam wydań z GitHuba.
 - Przygotowałem opcjonalny odczyt tokenu przez agenta z prywatnego pliku i zablokowałem przekierowania zapytań z poświadczeniem. Token nie trafia do panelu ani repozytorium.
 - Opisałem dalszą implementację zatwierdzania wydania, manifestu, przerwy, kopii, migracji i powrotu do poprzedniego wdrożenia. Zachowałem te prace w R02 i dodałem odnośniki w obu wersjach README.
 
-Weryfikacja: wykonałem 25 testów Python, budowanie backendu z JUnit, frontend React/TypeScript oraz test API na izolowanej aplikacji. Sprawdziłem porównanie commitów, brak dostępu i wydania, brak ruchu sieciowego przy wyłączonej integracji, token wyłącznie w nagłówku i blokadę instalacji bez zlecenia zmieniającego wdrożenie. Nie sprawdzałem aktualności prywatnego repozytorium na żywo. Nie utworzyłem wydania ani nie wysłałem zmian na GitHub.
+Weryfikacja: wykonałem 25 testów Python, budowanie backendu z JUnit, frontend React/TypeScript oraz test API na izolowanej aplikacji. Sprawdziłem porównanie commitów, brak dostępu i wydania, brak ruchu sieciowego przy wyłączonej integracji, token wyłącznie w nagłówku i blokadę instalacji bez zlecenia zmieniającego wdrożenie. Nie sprawdzałem aktualności prywatnego repozytorium na żywo.
 
 ## Update 54 - Poprawki graficzne
 
 Data: 2026-12-14
 
 - Wprowadziłem poprawki graficzne.
+
+## Hotfix 52.1 - Test odzyskiwania na Linuxie
+
+Data: 2026-12-14
+
+- Poprawiłem zapis stanu przerwy technicznej w teście integracyjnym. Zapisuję nowy plik i atomowo zastępuję poprzedni, ponieważ użytkownik uruchamiający CI nie może nadpisać pliku utworzonego przez agenta jako root.
+- Zachowałem uprawnienia produkcyjnego agenta. Dodałem test zastępowania pliku tylko do odczytu na Linuxie oraz zachowania poprzedniego stanu i usunięcia pliku tymczasowego przy błędzie.
+- Sprawdziłem lokalną historię Git przed publikacją i uzupełniłem dokumentację kontroli.
+
+Weryfikacja: wykonałem 27 testów Python na Linuxie jako użytkownik UID 1001 oraz pełny izolowany test kopii, odtwarzania i awaryjnego powrotu z plikami agenta należącymi do roota. Wszystkie testy zakończyły się powodzeniem. Działającej bazy nie odtwarzałem ani nie modyfikowałem.

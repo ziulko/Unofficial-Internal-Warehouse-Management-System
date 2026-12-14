@@ -1,6 +1,6 @@
 # Magazyn i zamówienia - Update 18
 
-Opisuję tutaj katalog, lokalizacje, stany i urządzenia. Przy każdej operacji zachowuję zakres magazynu, historię oraz kontrolę uprawnień.
+W magazynie prowadzę katalog produktów, lokalizacje, stany i ewidencję urządzeń. Przy każdej operacji zachowuję zakres magazynu, historię oraz kontrolę uprawnień.
 
 W katalogu i na liście stanów przy produkcie jest "Przyjmij towar", zgodnie z uprawnieniami lokalizacji. Przyjęcie wybiera produkt i domyślnie jego zatwierdzone zamówienie, jeśli takie istnieje; przy wielu dostawach wybierz właściwą pozycję. Przyjęcie niezależne nie rozlicza zamówienia, o czym informuje ostrzeżenie. Wydanie wielu materiałów i narzędzi rozpoczyna się osobnym przyciskiem "Nowe wydanie" u góry Magazynu.
 
@@ -112,7 +112,7 @@ Migracja V24. GET /api/v1/inventory/receipt-documents?locationId, GET /receipt-d
 
 Przy podziale istniejącej hali można przemianować dotychczasową strefę i dodać pozostałe sektory. Nowy sektor ma pusty stan: dodanie nie rozdziela automatycznie towaru. Zmiana oznaczenia zachowuje identyfikatory, stany, egzemplarze i dokumenty. Katalog SKU pozostaje wspólny, ilości są prowadzone per sektor, a minima magazynowe nadal agregują sektory hali.
 
-Zarządzanie wymaga warehouse.catalog.manage w dziale hali; lista działów i akcje serwera respektują zakres nadanych praw. Metadane struktury dla zarządzającego nie udostępniają automatycznie ilości ani dokumentów. Kody hal są unikalne globalnie, sektorów w obrębie hali. Równoczesna zmiana oznaczenia jest odrzucana konfliktem 409, a tworzenie hali z sektorami jest atomowe. Audyt zapisuje autora, czas oraz wartości przed i po zmianie. Istniejący model warehouses  do  locations nie wymaga nowej migracji.
+Zarządzanie wymaga warehouse.catalog.manage w dziale hali; lista działów i akcje serwera respektują zakres nadanych praw. Metadane struktury dla zarządzającego nie udostępniają automatycznie ilości ani dokumentów. Kody hal są unikalne globalnie, sektorów w obrębie hali. Równoczesna zmiana oznaczenia jest odrzucana konfliktem 409, a tworzenie hali z sektorami jest atomowe. Audyt zapisuje autora, czas oraz wartości przed i po zmianie. Korzystam z istniejącego powiązania warehouses z locations, bez nowej migracji.
 
 ## Automatyczne rozliczanie dostaw i zwroty - Update 26
 
@@ -122,15 +122,15 @@ Można wyłączyć automat i wskazać konkretne pozycje zamówień. Ten ręczny 
 
 Karta produktu ma "Sposób użytkowania": Zużywalne lub Do zwrotu. Narzędzia ewidencjonowane egzemplarzami zawsze są do zwrotu. Kliny można prowadzić ilościowo jako do zwrotu, a klipsy oddzielnym SKU jako zużywalne; mieszany zestaw należy rozdzielić na te pozycje przy ewidencji. Filtr pozwala wybrać produkty do zwrotu. Wydanie wyposażenia zwrotnego wymaga wskazania pracownika.
 
-Wydania  do  Szczegóły wydania  do  Zwroty z tego wydania pozwalają oddać wyposażenie ilościowe oraz niewykorzystane materiały zużywalne. Widoczne są ilości wydane, zwrócone i pozostałe poza magazynem oraz historia z autorem, datą i uwagami. Serwer ogranicza sumę zwrotów do oryginalnego wydania, chroni operacje równoczesne i ponowienia. Ruch RETURN zwiększa stan w pierwotnym sektorze. Obecny etap obejmuje wydania zbiorowe WYD; starsze wydania pojedyncze nie mają formularza zwrotu ilościowego.
+W zakładce Wydania otwieram Szczegóły wydania, a następnie Zwroty z tego wydania. W tym miejscu przyjmuję zwrot wyposażenia ilościowego i niewykorzystanych materiałów zużywalnych. Widoczne są ilości wydane, zwrócone i pozostałe poza magazynem oraz historia z autorem, datą i uwagami. Serwer ogranicza sumę zwrotów do oryginalnego wydania, chroni operacje równoczesne i ponowienia. Ruch RETURN zwiększa stan w pierwotnym sektorze. Obecny etap obejmuje wydania zbiorowe WYD; starsze wydania pojedyncze nie mają formularza zwrotu ilościowego.
 
-Narzędzia  do  Przyjmij zwrot pokazuje zachowany opis wyposażenia egzemplarza. Trzeba potwierdzić oddanie wszystkich elementów zwrotnych, akcesoriów i opakowania; zużytych elementów jednorazowych nie trzeba oddawać. To wspólne potwierdzenie kompletności, bez osobnego licznika każdego akcesorium. Regułę Update 26, według której niekompletny zestaw pozostawał wydany, zastępuje Update 27: fizyczny zwrot jest zapisywany, a braki oznacza status wymagający uwagi. Nowe potwierdzenia są zapisane przy przypisaniu egzemplarza; historyczne zwroty zachowują brak tej informacji.
+W sekcji Narzędzia wybieram Przyjmij zwrot i sprawdzam zapisany opis wyposażenia egzemplarza. Trzeba potwierdzić oddanie wszystkich elementów zwrotnych, akcesoriów i opakowania; zużytych elementów jednorazowych nie trzeba oddawać. To wspólne potwierdzenie kompletności, bez osobnego licznika każdego akcesorium. Regułę Update 26, według której niekompletny zestaw pozostawał wydany, zastępuje Update 27: fizyczny zwrot jest zapisywany, a braki oznacza status wymagający uwagi. Nowe potwierdzenia są zapisane przy przypisaniu egzemplarza; historyczne zwroty zachowują brak tej informacji.
 
 Migracja V25: oznaczenie produktu, potwierdzenie zestawu, rejestr zwrotów ilościowych i typ RETURN. Zwrot wymaga warehouse.read i warehouse.stock.receive, a zwrot egzemplarza warehouse.stock.receive w jego lokalizacji. Nie nadano nowych uprawnień użytkownikom. API: POST /inventory/receipt-documents z autoAllocate:true i pozycjami bez orderLineId; POST /inventory/issue-documents/{id}/returns z requestId, productId, quantity i reference; POST /inventory/assets/{id}/return z kitComplete:true.
 
 ## Urządzenia, niekompletne zwroty i oddzielne magazyny - Update 27
 
-Każda wiertarka, mieszadło czy wkrętarka ma osobny rekord egzemplarza: trwałe wewnętrzne ID, unikalny numer ewidencyjny oraz SN producenta. SN pozostaje osobnym oznaczeniem, nie zastępuje klucza bazy, ponieważ oznaczenia producentów mogą się powtarzać między modelami. W Narzędzia  do  Zestaw i historia widać identyfikację urządzenia, elementy zestawu, ich ilości sprawne/oczekiwane oraz historię wydań, zwrotów i zmian wyposażenia.
+Każda wiertarka, mieszadło czy wkrętarka ma osobny rekord egzemplarza: trwałe wewnętrzne ID, unikalny numer ewidencyjny oraz SN producenta. SN pozostaje osobnym oznaczeniem, nie zastępuje klucza bazy, ponieważ oznaczenia producentów mogą się powtarzać między modelami. W sekcji Narzędzia otwieram Zestaw i historia. Sprawdzam tam identyfikację urządzenia, elementy zestawu, ilości sprawne i oczekiwane oraz historię wydań, zwrotów i zmian wyposażenia.
 
 Fizyczny zwrot zamyka przypisanie do pracownika także przy brakach. Odznaczone potwierdzenie kompletności lub nierozwiązane braki dają status SERVICE, w interfejsie "W magazynie - wymaga uwagi", z żółtą kropką i komunikatem. Takie urządzenie nie jest dostępne w stanach do wydania ani w formularzu kolejnego wydania. Niekompletność nie oznacza już, że całe urządzenie pozostaje u pracownika. Jeśli nie określono konkretnego braku, dodawana jest pozycja "Zestaw - braki lub uszkodzenia do wyjaśnienia". Można ją rozliczyć po sprawdzeniu.
 
@@ -172,7 +172,7 @@ Widok narzędzi ma krótkie wiersze wyrównane do góry oraz przyciski jednakowe
 
 ## Narzędzia pracownika i rejestr wydań - Update 30
 
-Profil pracownika zawiera listę bieżących i historycznych przypisań urządzeń ze wszystkich magazynów. Pracownik ma dostęp do własnej listy; inne osoby wymagają istniejącego prawa przeglądania pracowników. Magazyn  do  "Komu wydano" pokazuje przypisania z wybranego sektora i wymaga warehouse.read dla tej lokalizacji. Dostęp do szczegółów sprawdza te same zakresy po stronie serwera.
+Profil pracownika zawiera listę bieżących i historycznych przypisań urządzeń ze wszystkich magazynów. Pracownik ma dostęp do własnej listy; inne osoby wymagają istniejącego prawa przeglądania pracowników. W Magazynie, w sekcji Komu wydano, pokazuję przypisania z wybranego sektora. Wymagam warehouse.read dla tej lokalizacji. Dostęp do szczegółów sprawdza te same zakresy po stronie serwera.
 
 Widoki mają podsumowanie, wyszukiwanie wieloma słowami, statusy i strony po 20 wyników. Szczegóły korzystają z niezmiennej listy przekazanych elementów i zapisanego porównania zwrotu. Otwarte wydanie pokazuje ilości u pracownika, bez przedwczesnego oznaczania ich jako brakujące. Późniejsze uzupełnienie urządzenia nie zmienia historycznego rozliczenia: aktualne sprawne ilości są osobną kolumną. Dawna deklaracja kompletności jest wyraźnie opisana; nieznanej historycznej listy nie rekonstruuję.
 

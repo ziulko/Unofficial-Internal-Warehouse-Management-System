@@ -1,6 +1,6 @@
 # Faktury PDF - pierwszy etap
 
-Opisuję tutaj wgrywanie i podgląd faktur PDF. Nie przedstawiam tego modułu jako kompletnego systemu księgowego.
+W module faktur przesyłam i przeglądam dokumenty PDF. Pełną obsługę księgową planuję w dalszym rozwoju projektu.
 
 Zakładka "Faktury" przechowuje oryginalne dokumenty PDF z opisem/numerem, nazwą pliku, działem, autorem i datą dodania. Po wybraniu pliku widać podgląd przed zapisem, a zapisany dokument można wybrać z przeszukiwanej listy i pobrać. Podgląd PDF.js rysuje strony dokumentu bez wtyczki przeglądarkowej: poprzednia/następna strona, dopasowanie i powiększenie. Plik przed zapisem pozostaje lokalny; trafia na serwer po kliknięciu "Zapisz fakturę". Zasoby renderera, czcionki, CMap i WASM są serwowane lokalnie, bez zewnętrznego CDN i wysyłania faktur do zewnętrznych usług. Obsługiwany jest również starszy silnik przeglądarki aplikacji.
 

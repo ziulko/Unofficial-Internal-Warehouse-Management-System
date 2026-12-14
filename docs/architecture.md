@@ -20,7 +20,7 @@ Buduję modularny monolit. Główną logikę utrzymuję w Spring Boot na Java 25
 | dashboard | Dane kafelków i ustawienia pulpitu |
 | notifications | Skrzynkę powiadomień |
 
-W repozytorium zachowuję także wcześniejsze katalogi przygotowane podczas budowy szkieletu. Nie uznaję samej obecności katalogu lub zależności za ukończoną funkcję.
+W repozytorium zachowuję też katalogi przygotowane pod planowane moduły. Ich stan opisuję w roadmapie.
 
 We frontendzie składam aplikację w app, rozwijam funkcje w features, a wspólne komponenty w components/ui. Wywołania API utrzymuję w lib.
 
@@ -42,7 +42,7 @@ Oddzielam konto migratora od konta wykonawczego aplikacji. Dane logowania przech
 
 Układ pulpitu zapisuję osobno dla każdego konta. Dane kafelków pobieram z modułów, zgodnie z uprawnieniami. Powiadomienia odświeżam co 10 sekund, a dane głównych kafelków co 30 sekund w aktywnej karcie.
 
-Członkostwo w rozmowie sprawdzam przy dostępie do wiadomości i załączników. Nie opisuję planowanego transportu STOMP jako wdrożonej funkcji tylko dlatego, że mam jego zależność w projekcie.
+Członkostwo w rozmowie sprawdzam przy dostępie do wiadomości i załączników. Wiadomości odświeżam przez HTTP; obsługę WebSocket/STOMP planuję w kolejnym etapie.
 
 ## Jak uruchamiam i sprawdzam projekt
 

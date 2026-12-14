@@ -1,6 +1,6 @@
 # Przepływy i diagnostyka sieci
 
-Opisuję architekturę projektu i sposób analizy. Nie przedstawiam tego dokumentu jako dowodu konfiguracji urządzenia firewall, IPS lub VPN.
+Opisuję połączenia między usługami i sposób diagnozowania problemów. Testy urządzeń firewall, IPS i VPN planuję w osobnym laboratorium.
 
 ## Jak rozpisuję połączenia
 
@@ -42,6 +42,6 @@ Test portu hosta nie potwierdza drogi z backendu do SQL. Do testu z kontenera do
 
 Rozpisuję adres i port źródła oraz celu widziane w każdym punkcie. Mapowanie opublikowanego portu Docker opisuję jako element topologii. Żeby potwierdzić konkretną translację lub drop, potrzebuję obserwacji pakietów lub logu urządzenia, a nie tylko konfiguracji aplikacji. Adres peerIp backendu może należeć do Nginx, a adres widziany przez Nginx do hosta lub NAT.
 
-Dla przyszłego laboratorium planuję osobno przypadki: blokadę połączenia do SQL, błędny DNS, niewłaściwy port, błąd zaufania TLS, zmianę trasy oraz awarię tunelu VPN. Dla każdego ustalę oczekiwany objaw, punkt pomiaru, ograniczenie skutków, cofnięcie zmiany i test odtworzenia. Nie zmieniam reguł na działającym środowisku pracowników w celu uzyskania zrzutu do portfolio.
+Dla przyszłego laboratorium planuję osobno przypadki: blokadę połączenia do SQL, błędny DNS, niewłaściwy port, błąd zaufania TLS, zmianę trasy oraz awarię tunelu VPN. Dla każdego ustalę oczekiwany objaw, punkt pomiaru, ograniczenie skutków, cofnięcie zmiany i test odtworzenia. Próby wykonam w odizolowanym środowisku testowym.
 
 W tym etapie nie konfiguruję firewalla, VPN, IPS, forward proxy ani przechwytywania pakietów. Ich rzeczywistą implementację i testy pozostawiam jako osobny etap laboratoryjny.

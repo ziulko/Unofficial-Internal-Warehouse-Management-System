@@ -1,6 +1,6 @@
 # Edycja pracowników i historia zatrudnienia
 
-Opisuję tutaj edycję pracowników. Nowe karty dodaję na podstawie hr.create, istniejące dane zmieniam na podstawie hr.manage, a stawki zmieniam na podstawie compensation.manage bez wymogu hr.manage. Do cudzej karty nadal wymagam hr.read.
+Nowe karty dodaję na podstawie hr.create, istniejące dane zmieniam na podstawie hr.manage, a stawki zmieniam na podstawie compensation.manage bez wymogu hr.manage. Do cudzej karty nadal wymagam hr.read.
 
 ## Dostępne operacje w profilu
 

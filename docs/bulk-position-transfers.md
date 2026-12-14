@@ -1,8 +1,8 @@
 # Zbiorowe przenoszenie z dezaktywowanych stanowisk - Update 13
 
-Opisuję tutaj zbiorowe przenoszenie pracowników. Zachowuję datę obowiązywania i historię, a nowe prawa stanowiska pozostawiam do zatwierdzenia.
+Pracowników z nieaktywnego stanowiska przenoszę zbiorowo na inne stanowisko. Zachowuję datę obowiązywania i historię, a nowe prawa stanowiska pozostawiam do zatwierdzenia.
 
-Punkt wejścia: Pracownicy  do  żółte podsumowanie  do  **Przenieś z dezaktywowanego stanowiska**. Operacja wymaga jednocześnie `hr.read` i `hr.manage`, tak jak indywidualna edycja przypisania. Sam podgląd HR ani zarządzanie słownikiem stanowisk nie wystarcza.
+W zakładce Pracownicy, w żółtym podsumowaniu, wybieram **Przenieś z dezaktywowanego stanowiska**. Operacja wymaga jednocześnie `hr.read` i `hr.manage`, tak jak indywidualna edycja przypisania. Sam podgląd HR ani zarządzanie słownikiem stanowisk nie wystarcza.
 
 ## Zakres
 

@@ -1,6 +1,6 @@
 # Katalog uprawnień i zamówienia - Update 11
 
-Opisuję tutaj katalog praw, pule działowe i zamówienia. Prawa administratorów konfiguruję osobno jako właściciel w sekcji Uprawnienia kont.
+Prawa do operacji definiuję w katalogu, przydzielam działom i wykorzystuję przy obsłudze zamówień. Prawa administratorów konfiguruję osobno jako właściciel w sekcji Uprawnienia kont.
 
 ## Podział odpowiedzialności
 

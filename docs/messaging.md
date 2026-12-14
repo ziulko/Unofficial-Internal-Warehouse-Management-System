@@ -1,6 +1,6 @@
 # Komunikator - Update 17
 
-Opisuję tutaj komunikator. Dostęp do rozmów i załączników sprawdzam według członkostwa.
+W komunikatorze udostępniam rozmowy prywatne i grupowe. Dostęp do wiadomości i załączników sprawdzam na podstawie członkostwa w rozmowie.
 
 ## Rozmowy i dostęp
 
@@ -53,7 +53,7 @@ Echo odsyła dokładnie tekst oraz te same bajty załączników. Odpowiedź i wi
 
 ## Zakładki i retencja
 
-Domyślnie niezapisana wiadomość wygasa po 30 dniach od wysłania, niezależnie od aktywności rozmowy. Pełny administrator/właściciel z dostępem do konfiguracji może ustawić 1-3650 dni (np. 90) w Administracja  do  Komunikator. Ustawienie ma kontrolę wersji, audyt starej/nowej wartości i dodatkowe potwierdzenie przy skracaniu okresu.
+Domyślnie niezapisana wiadomość wygasa po 30 dniach od wysłania, niezależnie od aktywności rozmowy. Pełny administrator/właściciel z dostępem do konfiguracji może ustawić 1-3650 dni (np. 90) w sekcji Komunikator w Administracji. Ustawienie ma kontrolę wersji, audyt starej/nowej wartości i dodatkowe potwierdzenie przy skracaniu okresu.
 
 Zakładka jest osobistym zapisem użytkownika, lecz dopóki istnieje choć jedna zakładka, chroni daną wiadomość i jej załączniki przed fizycznym usunięciem. Nie chroni reszty rozmowy. Inni uczestnicy widzą oznaczenie zachowania bez listy właścicieli zakładek. Każdy usuwa tylko własną zakładkę. Jeśli po usunięciu ostatniej wiadomość przekroczyła retencję, przestaje być dostępna. Usunięcie osoby z grupy nie usuwa automatycznie jej zakładek; nie daje jej też dalszego dostępu do zachowanych danych.
 

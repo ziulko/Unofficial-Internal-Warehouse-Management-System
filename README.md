@@ -243,7 +243,7 @@ Scenariusze integracyjne utrzymuję w database/sqlserver/tests. Uruchamiam je na
 
 Do ilustracji README używam tych samych działających modułów z fikcyjnymi danymi. Nie umieszczam w zrzutach haseł ani danych rzeczywistych pracowników.
 
-Automatyczne sprawdzanie zmian konfiguruję w [GitHub Actions](.github/workflows/ci.yml): buduję backend i frontend oraz sprawdzam migracje i testy SQL na tymczasowym SQL Server. [Dependabot](.github/dependabot.yml) raz w tygodniu proponuje aktualizacje zależności. Zakres, lokalne uruchomienie i ograniczenia opisuję w [instrukcji CI](docs/ci.md). Konfigurację zdalną uruchomię po wysłaniu tych plików do GitHub.
+Automatyczne sprawdzanie zmian konfiguruję w [GitHub Actions](.github/workflows/ci.yml): buduję backend i frontend oraz sprawdzam migracje i testy SQL na tymczasowym SQL Server. [Dependabot](.github/dependabot.yml) raz w tygodniu proponuje aktualizacje zależności. Zakres, lokalne uruchomienie i ograniczenia opisuję w [instrukcji CI](docs/ci.md).
 
 ## Jak oddzielam prywatne pliki
 

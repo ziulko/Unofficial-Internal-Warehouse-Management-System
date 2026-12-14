@@ -1,10 +1,10 @@
 # Organizacja, zarząd i grupy - Update 38
 
-Opisuję tutaj organizację firmy i grupy. Funkcje organizacyjne oddzielam od roli administratora i uprawnień HR.
+Funkcje organizacyjne oddzielam od roli administratora i uprawnień HR.
 
 ## Trzy oddzielne pojęcia
 
-1. Hierarchia organizacyjna: właściciel  do  członkowie zarządu  do  szefowie działów  do  pracownicy.
+1. Hierarchię organizacyjną dzielę na cztery poziomy: właściciela, członków zarządu, szefów działów i pracowników.
 2. Stanowisko w słowniku działu: nazwa, obowiązki i kontrolowane przywileje operacyjne.
 3. Rola techniczna konta: np. administrator systemu, z odrębnymi ograniczeniami dostępu do płac, haseł i administracji.
 

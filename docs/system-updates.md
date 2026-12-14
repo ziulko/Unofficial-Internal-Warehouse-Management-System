@@ -4,9 +4,9 @@ Data aktualizacji: 2026-12-13.
 
 ## Co przygotowałem
 
-W Administracji dodaję Aktualizacje systemu. Pokazuję wersję backendu i frontendu, commit źródłowy, obecność lokalnych zmian oraz stan porównania z repozytorium i wydaniem. Dostęp do szkieletu przyznaję obecnie właścicielowi i administratorom z prawem podglądu kopii. Patryk Testowy może korzystać z niego przez wcześniej nadane uprawnienie.
+W Administracji dodaję Aktualizacje systemu. Pokazuję wersję backendu i frontendu, commit źródłowy, obecność lokalnych zmian oraz stan porównania z repozytorium i wydaniem. Dostęp do szkieletu przyznaję obecnie właścicielowi i administratorom z prawem podglądu kopii.
 
-Repozytorium ustawiam na ziulko/Unofficial-Internal-Warehouse-Management-System, gałąź main. Ponieważ repozytorium jest obecnie prywatne, domyślnie wyłączam połączenie z GitHub. Nie potrzebuję teraz tokenu i nie tworzę żadnego wydania. Przycisk sprawdzenia przekazuje żądanie do agenta, który przy wyłączonej integracji zwraca jednoznaczny status konfiguracji bez ruchu sieciowego.
+Repozytorium ustawiam na ziulko/Unofficial-Internal-Warehouse-Management-System, gałąź main. Ponieważ repozytorium jest obecnie prywatne, domyślnie wyłączam połączenie z GitHub. Przy wyłączonej integracji token nie jest potrzebny. Przycisk sprawdzenia przekazuje żądanie do agenta, który przy wyłączonej integracji zwraca jednoznaczny status konfiguracji bez ruchu sieciowego.
 
 Instalację pozostawiam nieaktywną zarówno w interfejsie, jak i API. Dla próby instalacji przez API po sprawdzeniu uprawnień zwracam HTTP 501. Nie pobieram obrazów, nie zmieniam kontenerów, nie uruchamiam migracji i nie włączam przerwy technicznej przez moduł aktualizacji. Działające kopie i odzyskiwanie pozostawiam obsługiwane przez dotychczasowe mechanizmy.
 
@@ -31,12 +31,12 @@ Po włączeniu integracji odczytuję commit gałęzi main, najnowsze opublikowan
 | Stan | Jak go interpretuję |
 | --- | --- |
 | same | Oba komponenty pochodzą z tego samego, czystego commita co porównywany cel. |
-| different | Potwierdziłem inne commity. Sam kierunek zmiany pozostawiam nieustalony. |
+| different | Wykryłem różne commity, ale nie ustalam, który jest nowszy. |
 | local_changes | Przynajmniej jeden obraz zbudowałem z lokalnymi zmianami spoza commita. |
 | mixed_versions | Frontend i backend wskazują różne commity. |
 | unknown | Brakuje wiarygodnych metadanych lub nie potwierdziłem wersji zdalnej. |
 
-Braku dostępu, odpowiedzi 404, błędu sieci i limitu API nie przedstawiam jako potwierdzenia aktualności. Gdy gałąź jest dostępna, ale nie ma wydania, pokazuję osobno wynik porównania z gałęzią i brak potwierdzonego wydania.
+Przy braku dostępu, odpowiedzi 404, błędzie sieci lub limicie API pokazuję brak możliwości sprawdzenia wersji. Gdy gałąź jest dostępna, ale nie ma wydania, pokazuję osobno wynik porównania z gałęzią i brak potwierdzonego wydania.
 
 Konfigurację zapisuję lokalnie w .local/backup-control/updates-settings.json. Zachowuję domyślnie:
 
@@ -50,7 +50,7 @@ Konfigurację zapisuję lokalnie w .local/backup-control/updates-settings.json. 
 
 Po upublicznieniu repozytorium mogę zmienić enabled na true i nacisnąć Sprawdź wersje. Na tym etapie uruchamiam sprawdzenie ręcznie. Nie wprowadzam cyklicznego pobierania ani automatycznego wdrażania.
 
-Na przyszłość przygotowuję także opcjonalne uwierzytelnienie prywatnego repozytorium. Token z prawem odczytu Contents przechowuję wyłącznie w .local/update-secrets/github-token. Agent odczytuje go przez montowanie tylko do odczytu. Nie przekazuję go backendowi, frontendowi, argumentom poleceń ani plikom śledzonym przez Git. Token wysyłam w nagłówku do stałego adresu HTTPS GitHub API i blokuję automatyczne przekierowania. Nie kopiuję tokenu z GitHub Desktop i nie proszę o przesłanie go w czacie. Do bieżącego szkieletu token nie jest wymagany.
+Na przyszłość przygotowuję także opcjonalne uwierzytelnienie prywatnego repozytorium. Token z prawem odczytu Contents przechowuję wyłącznie w .local/update-secrets/github-token. Agent odczytuje go przez montowanie tylko do odczytu. Nie przekazuję go backendowi, frontendowi, argumentom poleceń ani plikom śledzonym przez Git. Token wysyłam w nagłówku do stałego adresu HTTPS GitHub API i blokuję automatyczne przekierowania. Do obecnej wersji modułu token nie jest wymagany.
 
 ## Co dokończę przed uruchomieniem instalacji
 
@@ -60,7 +60,7 @@ Na przyszłość przygotowuję także opcjonalne uwierzytelnienie prywatnego rep
 4. Dodam zatwierdzenie konkretnego wydania i włączenie go do najbliższego okna technicznego. Nie będę instalować każdego commita z main.
 5. Połączę instalację z blokadą wspólną dla kopii i odzyskiwania. Przed zmianami wykonam pełną kopię oraz potwierdzę możliwość odtworzenia.
 6. Wdrożę przełączenie obrazów, kontrolę migracji i dostępności oraz dziennik operacji przechowywany poza bazą.
-7. Przygotuję rzeczywisty powrót obrazów i danych z konsoli. Obecną konsolę odzyskiwania danych opisuję w docs/backup-panel.md; nie traktuję jej jeszcze jako rollbacku wersji aplikacji.
+7. Dodam cofanie wersji obrazów i danych z konsoli. Obecna [konsola odzyskiwania](backup-panel.md) służy do odtwarzania danych, bez zmiany wersji aplikacji.
 8. Sprawdzę cały proces na odrębnym wdrożeniu. Aktualizację samego agenta przygotuję jako osobną operację.
 
 Przy opracowaniu integracji korzystam z [API wydań GitHub](https://docs.github.com/en/rest/releases/releases) i [wymagań tokenów o ograniczonym zakresie](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens).

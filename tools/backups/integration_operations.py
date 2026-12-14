@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import tempfile
 import time
 import urllib.request
 import urllib.error
@@ -48,6 +49,25 @@ def wait(predicate, attempts=90):
         except Exception: pass
         time.sleep(2)
     raise RuntimeError('Timed out waiting for isolated lab condition')
+
+
+def write_control_state(path, state):
+    """Publish test state without opening an agent-owned file for writing.
+
+    The non-root Linux runner owns the directory, while the agent owns its
+    existing status files. Atomic replacement needs directory write access,
+    not permission to truncate the previous file. Keep the replacement
+    readable by the backend (UID 10001) inside the restricted directory.
+    """
+    fd, name = tempfile.mkstemp(prefix='.maintenance-', suffix='.tmp', dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(state, stream)
+        temporary.chmod(0o644)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def main():
@@ -119,14 +139,14 @@ def main():
             assert viewer.request('/operations/updates')[0]==403
             # Simulate the remaining part of a midnight maintenance window.
             state=json.loads((control/'maintenance.json').read_text());state.update(active=True,adminAllowed=False,epoch=uuid.uuid4().hex,endsAt='2099-01-01T00:00:00+00:00')
-            (control/'maintenance.json').write_text(json.dumps(state))
+            write_control_state(control/'maintenance.json',state)
             assert client.request('/auth/me')[0]==503
             assert client.login(password)[0]==503
-            state['adminAllowed']=True;(control/'maintenance.json').write_text(json.dumps(state))
+            state['adminAllowed']=True;write_control_state(control/'maintenance.json',state)
             assert client.login(password)[0]==204
             assert viewer.login(password,'ops.viewer')[0]==503
             assert client.request('/operations')[0]==200
-            state['active']=False;(control/'maintenance.json').write_text(json.dumps(state))
+            state['active']=False;write_control_state(control/'maintenance.json',state)
             # Wrong password and missing confirmation cannot enqueue anything.
             assert client.request('/operations/jobs',{'type':'create','password':'wrong','confirmation':'POTWIERDZ'})[0]==403
             assert client.request('/operations/jobs',{'type':'create','password':password,'confirmation':'wrong'})[0]==400

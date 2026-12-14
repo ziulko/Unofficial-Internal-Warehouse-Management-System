@@ -1,6 +1,6 @@
 # Kalendarz tygodniowy - Update 16
 
-Opisuję tutaj kalendarz tygodniowy, uczestników i kolizje wydarzeń. Widoczność wydarzeń sprawdzam na serwerze.
+W kalendarzu planuję wydarzenia w widoku tygodnia, wybieram uczestników i sprawdzam kolizje terminów. Widoczność wydarzeń sprawdzam na serwerze.
 
 ## Widok i czas
 

@@ -245,7 +245,7 @@ I maintain integration scenarios in database/sqlserver/tests. I run them against
 
 For the README screenshots, I use the same working modules with fictional data. I do not include passwords or real employee data in the images.
 
-I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I build the backend and frontend and check migrations and SQL tests on a disposable SQL Server. I configure [Dependabot](.github/dependabot.yml) to propose weekly dependency updates. I describe the scope, local execution and limitations in the [CI guide](docs/ci.md), written in Polish. The remote checks can start after I push these files to GitHub.
+I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I build the backend and frontend and check migrations and SQL tests on a disposable SQL Server. I configure [Dependabot](.github/dependabot.yml) to propose weekly dependency updates. I describe the scope, local execution and limitations in the [CI guide](docs/ci.md), written in Polish.
 
 ## How I keep private files separate
 

@@ -2,7 +2,7 @@
 
 ## Jak uruchamiam CI
 
-W pliku [.github/workflows/ci.yml](../.github/workflows/ci.yml) utrzymuję trzy niezależne zadania. Uruchamiam je po wysłaniu zmian na main, dla pull requestów oraz ręcznie przez workflow_dispatch. Przed wysłaniem plików sprawdzam konfigurację lokalnie. Wynik pierwszego wykonania na GitHub potwierdzę dopiero po publikacji tego commita.
+W pliku [.github/workflows/ci.yml](../.github/workflows/ci.yml) utrzymuję zadania backendu, frontendu, bazy i kopii zapasowych. Uruchamiam je po wysłaniu zmian na main, dla pull requestów oraz ręcznie przez workflow_dispatch. Przed wysłaniem plików sprawdzam konfigurację lokalnie.
 
 | Zadanie | Co sprawdzam |
 | --- | --- |
@@ -12,7 +12,7 @@ W pliku [.github/workflows/ci.yml](../.github/workflows/ci.yml) utrzymuję trzy 
 
 Nie konfiguruję wdrożenia, publikacji obrazów ani tworzenia release. Nadaję tokenowi workflow wyłącznie contents: read i wyłączam zachowanie danych uwierzytelniających po checkout. Nie korzystam z sekretów repozytorium ani głównej bazy. Przerywam starsze wykonanie tego samego PR lub gałęzi, aby ograniczyć powielanie pracy.
 
-W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani danych użytkowników w artefaktach. W CI nie uruchamiam jeszcze pełnego zestawu scenariuszy HTTP ani testów interfejsu w przeglądarce. Nie deklaruję testów jednostkowych frontendu, ponieważ nie mam jeszcze takiego zestawu.
+W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani danych użytkowników w artefaktach. W CI nie uruchamiam jeszcze pełnego zestawu scenariuszy HTTP ani testów interfejsu w przeglądarce. Testy jednostkowe frontendu mam jeszcze do przygotowania.
 
 ## Jak izoluję test bazy
 
@@ -39,15 +39,15 @@ W [.github/dependabot.yml](../.github/dependabot.yml) konfiguruję sprawdzanie w
 
 Nie konfiguruję automatycznego scalania. Przeglądam propozycję, wynik CI i zgodność wersji, zanim zatwierdzę aktualizację. Nie traktuję tej konfiguracji jako pełnego audytu podatności. Wersję obrazu Flyway wpisaną w skrypcie PowerShell aktualizuję osobno, ponieważ konfiguracja Docker Dependabota obejmuje Dockerfile.
 
-Po wysłaniu plików do domyślnej gałęzi sprawdzam zakładki Actions i Pull requests. Jeżeli repozytorium ma wyłączone Actions, włączam je w ustawieniach. Bez opublikowania konfiguracji nie oczekuję jeszcze zdalnych wykonań ani propozycji Dependabota.
+Wyniki sprawdzam w zakładkach Actions i Pull requests. Workflow i konfigurację Dependabota utrzymuję w domyślnej gałęzi repozytorium.
 
 ## Jak zweryfikowałem konfigurację lokalnie
 
 W dniu 2026-12-02 potwierdziłem Maven verify z czterema testami JUnit, budowę frontendu i poprawną składnię workflow przez actionlint oraz zgodność konfiguracji Dependabota ze schematem JSON. Na pustym SQL Server wykonałem 33 migracje, walidację i oba skrypty SQL. Poprawiłem dane starego scenariusza invariants.sql do obecnej kontroli zatrudnienia, zakresu działu i ograniczonego administratora, zachowując sprawdzanie odmów dostępu.
 
-Pozostałe przygotowanie wdrożenia utrzymuję w [roadmapie](roadmap.md). Dokumentację opcji utrzymują [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions) i [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
+Pozostałe przygotowanie wdrożenia utrzymuję w [roadmapie](roadmap.md). Opis opcji znajduję w dokumentacji [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions) i [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
 
-Rejestr zdarzeń bezpieczeństwa i odtwarzalne laboratorium opisuję w [dokumentacji bezpieczeństwa](security/README.md). Nowe testy JUnit i V35 obejmuję istniejącymi zadaniami CI. Pełne laboratorium HTTP i Nginx uruchamiam lokalnie przez Invoke-SecurityLab.ps1; nie deklaruję jeszcze jego wykonania w GitHub Actions.
+Rejestr zdarzeń bezpieczeństwa i odtwarzalne laboratorium opisuję w [dokumentacji bezpieczeństwa](security/README.md). Nowe testy JUnit i V35 obejmuję istniejącymi zadaniami CI. Pełne laboratorium HTTP i Nginx uruchamiam lokalnie przez Invoke-SecurityLab.ps1; nie uruchamiam go jeszcze w GitHub Actions.
 
 ## Jak utrzymuję zgodność konfiguracji TypeScript
 

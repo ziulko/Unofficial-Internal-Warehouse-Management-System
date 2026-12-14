@@ -1,6 +1,6 @@
 # Analiza i obsługa zdarzenia
 
-Opisuję tutaj procedurę dla mojego projektu i laboratorium. Nie deklaruję wdrożonego SOAR ani pełnienia roli operacyjnego zespołu SOC.
+Procedurę stosuję w swoim projekcie i laboratorium. Reakcje wykonuję ręcznie; integrację z SOAR mam jeszcze do przygotowania.
 
 ## Jak prowadzę sprawę
 
@@ -46,4 +46,4 @@ Obecny kod odmawia ponownego użycia uszkodzonej wspólnej zawartości. Nie mam 
 
 W raporcie uzupełniam: identyfikator sprawy, oznaczenie laboratorium lub środowiska, datę, zakres, źródła dowodów, poziom pewności i chronologię UTC. Dalej zapisuję wpływ, hipotezy, potwierdzoną przyczynę, reakcję, wynik odtworzenia i testu oraz pozostałe ryzyko. Każdemu zaleceniu przypisuję osobę odpowiedzialną, priorytet i sprawdzalny warunek ukończenia.
 
-Nie wpisuję fikcyjnych incydentów produkcyjnych ani czasu reakcji, którego nie zmierzyłem. Odtwarzalne testy opisuję osobno w [walidacji laboratoryjnej](lab-validation.md).
+W raporcie zapisuję przebieg testu i zmierzone czasy reakcji. Scenariusze do powtórzenia opisuję w [walidacji laboratoryjnej](lab-validation.md).

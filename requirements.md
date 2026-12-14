@@ -1,6 +1,6 @@
 # Wymagania i przygotowanie środowiska
 
-Opisuję tutaj narzędzia potrzebne do uruchomienia projektu. Biblioteki Java pobieram przez Maven, a zależności frontendu przez npm. Nie instaluję oddzielnie Spring Boot, React ani Hibernate.
+Do uruchomienia projektu korzystam z poniższych narzędzi. Biblioteki Java pobieram przez Maven, a zależności frontendu przez npm. Nie instaluję oddzielnie Spring Boot, React ani Hibernate.
 
 ## Jak wybieram środowisko
 
