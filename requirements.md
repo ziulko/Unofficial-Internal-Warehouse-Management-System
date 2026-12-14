@@ -91,3 +91,7 @@ Kontenery opisuję w compose.yaml i plikach Dockerfile. Zmiany programu zapisuj�
 ## Jak uruchamiam laboratorium bezpieczeństwa
 
 Do odtwarzalnych testów potrzebuję PowerShell 7, Node.js 24 i Dockera z kontenerami Linux x64. Wykonuję ./database/sqlserver/Invoke-SecurityLab.ps1. Tworzę osobną sieć, bazę i losowe hasła, bez używania głównego .env. Szczegóły i wymagania opisuję w [walidacji bezpieczeństwa](docs/security/lab-validation.md).
+
+## Jak sprawdzam sekrety lokalnie
+
+Do ręcznego skanu historii korzystam z Gitleaks 8.30.1 z [oficjalnego wydania](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1). Sprawdzam sumę kontrolną pliku odpowiedniego dla mojego systemu. Skaner nie jest potrzebny do uruchomienia aplikacji; CI pobiera go samodzielnie. Polecenia i opis raportu podaję w [instrukcji Gitleaks](docs/security/gitleaks.md).

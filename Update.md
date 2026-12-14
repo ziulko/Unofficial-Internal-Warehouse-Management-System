@@ -781,3 +781,14 @@ Data: 2026-12-14
 - Sprawdziłem lokalną historię Git przed publikacją i uzupełniłem dokumentację kontroli.
 
 Weryfikacja: wykonałem 27 testów Python na Linuxie jako użytkownik UID 1001 oraz pełny izolowany test kopii, odtwarzania i awaryjnego powrotu z plikami agenta należącymi do roota. Wszystkie testy zakończyły się powodzeniem. Działającej bazy nie odtwarzałem ani nie modyfikowałem.
+
+## Update 55 - Skanowanie sekretów i plan analiz bezpieczeństwa
+
+Data: 2026-12-14
+
+- Dodałem osobny workflow Gitleaks na push do main, pull requesty, ręczne uruchomienie i cotygodniowy skan. Pobieram pełną historię Git i zachowuję domyślne reguły skanera.
+- Przypiąłem Gitleaks 8.30.1 oraz sumę SHA-256 archiwum. Akcje checkout i upload-artifact wskazuję przez konkretne commity. Kontrola nie potrzebuje danych dostępowych aplikacji ani dodatkowej licencji akcji Gitleaks.
+- Wynik pokazuję w podsumowaniu Actions i raporcie JSON przechowywanym przez 7 dni. Maskuję sekrety w skanerze, a z publikowanego raportu dodatkowo usuwam ich wartości, fragmenty dopasowanego kodu i dane autorów. Wykrycie sekretu i błąd wykonania kończą kontrolę niepowodzeniem.
+- Do roadmapy dodałem CodeQL R16, Trivy R17, OWASP ZAP R18 i Dependency-Check R19 z priorytetami, zależnościami i warunkami ukończenia. Uzupełniłem oba README, wymagania oraz dokumentację CI i bezpieczeństwa.
+
+Weryfikacja: Gitleaks sprawdził 19 commitów na Windows i Linuxie bez zgłoszeń. Przeskanowałem też 302 pliki przeznaczone do publikacji. W osobnym repozytorium potwierdziłem wykrycie syntetycznego tokenu usuniętego z bieżących plików, kod błędu skanera i maskowanie wartości. Trzy testy raportu przeszły na obu systemach, w tym scenariusze brakującego lub uszkodzonego raportu i awarii skanera. Workflow sprawdziłem przez actionlint. Wynik GitHub Actions będzie dostępny po opublikowaniu konfiguracji.

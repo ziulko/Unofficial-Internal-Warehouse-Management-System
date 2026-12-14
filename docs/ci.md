@@ -1,5 +1,11 @@
 # Automatyczne sprawdzanie zmian i aktualizacje zależności
 
+## Jak sprawdzam sekrety
+
+W [Secret scanning](../.github/workflows/secrets.yml) uruchamiam Gitleaks 8.30.1 na pełnej pobranej historii Git. Skan działa przy pushu do main, dla PR-ów, ręcznie i raz w tygodniu. Weryfikuję sumę kontrolną pobieranego skanera. Zgłoszenie lub błąd narzędzia kończy zadanie niepowodzeniem.
+
+W podsumowaniu Actions pokazuję wersję, commit, zakres i liczbę zgłoszeń. Do artefaktu trafia raport bez wartości sekretów, fragmentów dopasowanego kodu i danych autorów. Przechowuję go przez 7 dni. Przed skanem uruchamiam testy ochrony raportu i obsługi błędów. Szczegóły oraz polecenie lokalne opisuję w [instrukcji Gitleaks](security/gitleaks.md). CodeQL, Trivy, ZAP i Dependency-Check planuję w R16-R19 [roadmapy](roadmap.md).
+
 ## Jak uruchamiam CI
 
 W pliku [.github/workflows/ci.yml](../.github/workflows/ci.yml) utrzymuję zadania backendu, frontendu, bazy i kopii zapasowych. Uruchamiam je po wysłaniu zmian na main, dla pull requestów oraz ręcznie przez workflow_dispatch. Przed wysłaniem plików sprawdzam konfigurację lokalnie.

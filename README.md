@@ -247,6 +247,8 @@ Automatyczne sprawdzanie zmian konfiguruję w [GitHub Actions](.github/workflows
 
 ## Jak oddzielam prywatne pliki
 
+W osobnym workflow [Secret scanning](.github/workflows/secrets.yml) sprawdzam historię przez Gitleaks. Wynik pokazuję w podsumowaniu Actions i raporcie bez wartości sekretów. Zakres kontroli oraz uruchomienie lokalne opisuję w [instrukcji Gitleaks](docs/security/gitleaks.md). CodeQL, Trivy, OWASP ZAP i Dependency-Check planuję w R16-R19 [roadmapy](docs/roadmap.md).
+
 Do repozytorium dodaję tylko przykład .env.example z wartościami zastępczymi. Rzeczywiste hasła i konfigurację utrzymuję lokalnie. Regułami [.gitignore](.gitignore) wykluczam pliki środowiska, dane w .local, surowe artefakty, kopie baz, eksporty, pliki przesłane przez użytkowników oraz prywatne klucze i certyfikaty.
 
 W docs/images przechowuję wyłącznie sprawdzone zrzuty na fikcyjnych danych. W testach używam demonstracyjnych kont i przykładowych haseł ograniczonych do izolowanego środowiska. Zmiana .gitignore nie usuwa automatycznie pliku już dodanego do historii Git, dlatego przed publikacją sprawdzam również pliki śledzone i historię.

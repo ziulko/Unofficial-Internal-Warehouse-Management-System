@@ -1,6 +1,6 @@
 # Plan rozwoju
 
-Ostatnia aktualizacja: 2026-12-13.
+Ostatnia aktualizacja: 2026-12-14.
 
 W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem. Wdrożone funkcje opisuję w [polskim README](../README.md), [angielskim README](../README.en.md) i [historii zmian](../Update.md).
 
@@ -39,6 +39,10 @@ Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej
 | R13 | Dodam ewidencję czasu pracy | P3 | Odłożone | Wykorzystam pracowników, okresy zatrudnienia, umowy i uprawnienia do danych. |
 | R14 | Rozwinę metadane faktur i OCR | P3 | Odłożone | Oprę się na archiwum PDF i powiązaniach z zakupami; koszty projektowe powiążę z R08. |
 | R15 | Rozwinę odbiór logów i reguły detekcji bezpieczeństwa | P2 | Do zaprojektowania | Wykorzystam istniejącą telemetrię; bezpieczny transport powiążę z R02. |
+| R16 | Dodam analizę kodu przez CodeQL | P1 | Zaplanowane | Wykorzystam GitHub Actions oraz budowanie backendu Java i frontendu TypeScript. |
+| R17 | Dodam skanowanie obrazów przez Trivy | P1 | Zaplanowane | Wykorzystam obrazy backendu, frontendu i agenta kopii. |
+| R18 | Dodam testy działającej aplikacji przez OWASP ZAP | P1 | Do zaprojektowania | Wykorzystam izolowane środowisko SQL, Nginx i konta testowe o różnych uprawnieniach. |
+| R19 | Dodam analizę zależności przez OWASP Dependency-Check | P2 | Zaplanowane | Wykorzystam Maven, cache danych podatności i prywatną konfigurację klucza NVD. |
 
 ## Jak planuję najbliższą kolejność
 
@@ -49,6 +53,8 @@ Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej
 5. Kolejno rozwinę R07, R08, R09 i R10. Pozostałe rozszerzenia podejmę po zebraniu potrzeb z codziennej pracy.
 
 Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mogę projektować niezależnie; nie uzależniam przesunięć od wdrożenia inwentaryzacji.
+
+Analizę CodeQL R16 i obrazów Trivy R17 przygotuję równolegle z rozwojem aplikacji. Następnie dodam testy ZAP R18 i raport zależności R19. Skanowanie sekretów przez Gitleaks mam już skonfigurowane w CI; opisuję je w [instrukcji skanowania](security/gitleaks.md).
 
 ## Zakres i warunki ukończenia
 
@@ -163,6 +169,38 @@ Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mog�
 - **Zależności:** Wykorzystam istniejące JSON, rejestr SQL i laboratorium. Bezpieczny transport i monitoring infrastruktury powiążę z R02.
 - **Zakres:** Podłączę trwały kolektor lub SIEM, uzgodnię alerty, monitoring utraty zdarzeń, limity prób logowania i czytelny widok analityczny. Integracje z EDR, SOAR i urządzeniami sieciowymi zaprojektuję osobno.
 - **Warunki ukończenia:** Potwierdzę odbiór zdarzeń po restartach i awarii odbiorcy, uprawnienia, retencję i brak sekretów. Reguły sprawdzę na scenariuszach alarmowych i zwykłych błędach użytkownika. Zmierzę opóźnienie i utratę zdarzeń oraz udokumentuję analizę, reakcję i zamknięcie sprawy w laboratorium. Nie uznam samej konfiguracji konektora za zakończenie testów.
+
+### R16. Analiza kodu przez CodeQL
+
+- **Priorytet:** P1.
+- **Status:** Zaplanowane.
+- **Zależności:** Wykorzystam GitHub Actions, kompilację Java 25 i źródła JavaScript/TypeScript. Sprawdzę obsługę używanej wersji TypeScript i dostępność code scanning dla repozytorium.
+- **Zakres:** Dodam SAST backendu i frontendu, analizę PR-ów oraz cykliczny skan domyślnej gałęzi.
+- **Warunki ukończenia:** Uruchomię analizę obu języków i udostępnię wyniki w GitHub Security. Zapiszę commit, wersję narzędzia i zakres skanu. Przejrzę zgłoszenia, poprawię potwierdzone problemy i sprawdzę je ponownie. Dla wyjątków zapiszę uzasadnienie oraz termin przeglądu. Błąd skanera odróżnię od wyniku bez zgłoszeń.
+
+### R17. Skanowanie obrazów przez Trivy
+
+- **Priorytet:** P1.
+- **Status:** Zaplanowane.
+- **Zależności:** Wykorzystam budowanie obrazów backendu, frontendu i agenta kopii. Skan uruchomię na dokładnie tych obrazach, które zbuduję w danym wykonaniu CI.
+- **Zakres:** Dodam analizę podatności pakietów systemowych i rozpoznawanych zależności aplikacji oraz raport dla każdego obrazu.
+- **Warunki ukończenia:** W raporcie podam identyfikator obrazu, commit, wersję Trivy i datę bazy podatności. Ustalę próg blokowania CI, sprawdzę wykrywanie znanego problemu na obrazie testowym i przejrzę wyniki. Każdy wyjątek ograniczę do konkretnej podatności z uzasadnieniem i terminem ponownej oceny. Po poprawkach porównam wyniki ponownego skanu.
+
+### R18. Testy aplikacji przez OWASP ZAP
+
+- **Priorytet:** P1.
+- **Status:** Do zaprojektowania.
+- **Zależności:** Wykorzystam osobne kontenery, fikcyjne dane i konta pracownika oraz administratora. Przygotuję obsługę sesji i CSRF. Do testów HTTPS dołączę konfigurację z R02, gdy będzie gotowa.
+- **Zakres:** Zacznę od pasywnego ZAP Baseline. Następnie dodam skan po zalogowaniu i kontrolowane testy aktywne wyłącznie w laboratorium.
+- **Warunki ukończenia:** Potwierdzę, że skaner dociera do chronionych ekranów i API oraz nie traci sesji. Zapiszę zakres adresów, role, wyłączenia, commit i wersję narzędzia. Oddzielę problemy aplikacji od ograniczeń środowiska HTTP. Przejrzę zgłoszenia, sprawdzę poprawki i zachowam raport bez danych dostępowych. Automatyzacja odmówi skanowania głównej instancji i usunie własne zasoby testowe.
+
+### R19. Analiza zależności przez OWASP Dependency-Check
+
+- **Priorytet:** P2.
+- **Status:** Zaplanowane.
+- **Zależności:** Wykorzystam Maven oraz cache danych NVD. Klucz API, jeżeli będzie potrzebny, skonfiguruję jako sekret CI. Dla frontendu zachowam osobne kontrole zależności npm.
+- **Zakres:** Dodam raport SCA zależności backendu i porównam go z alertami Dependabota, uwzględniając możliwe błędne dopasowania pakietów.
+- **Warunki ukończenia:** Raport powiążę z commitem, wersją narzędzia i datą aktualizacji danych. Ustalę próg blokowania CI. Przejrzę CVE oraz dopasowania CPE i uzasadnię każde wyciszenie. Sprawdzę zmianę wyniku po aktualizacji podatnej biblioteki. Niedostępności NVD i niepełnego skanu nie oznaczę jako wyniku bez podatności.
 
 ## Jak zamykam pozycję roadmapy
 
