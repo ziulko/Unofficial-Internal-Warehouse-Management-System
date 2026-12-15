@@ -16,6 +16,7 @@ concurrency:
 jobs:
   backups:
     name: Backup archive / Python 3.11
+    needs: backend
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,9 +33,17 @@ jobs:
         run: docker pull mcr.microsoft.com/mssql/server:2019-latest
       - name: Restore a disposable SQL Server and uploads volume
         run: python -u tools/backups/integration.py
+      - name: Download verified backend package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar-${{ github.sha }}
+          path: backend/target
+      - name: Check backend package checksum
+        working-directory: backend
+        run: sha256sum --check target/backend-jar.sha256
       - name: Build images for the recovery panel lab
         run: |
-          docker build -t uiwms-backend backend
+          docker build --file backend/Dockerfile --target ci-runtime -t uiwms-backend backend/target
           docker build -t uiwms-backup-agent tools/backups
       - name: Exercise maintenance, live recovery and console rollback
         run: python tools/backups/integration_operations.py
@@ -58,6 +67,18 @@ jobs:
           cache-dependency-path: backend/pom.xml
       - name: Compile, run JUnit tests and package
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Record backend package checksum
+        run: sha256sum target/backend-0.1.0-SNAPSHOT.jar > target/backend-jar.sha256
+      - name: Upload verified backend package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar-${{ github.sha }}
+          path: |
+            backend/target/backend-0.1.0-SNAPSHOT.jar
+            backend/target/backend-jar.sha256
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   frontend:
     name: Frontend / Node.js 24
