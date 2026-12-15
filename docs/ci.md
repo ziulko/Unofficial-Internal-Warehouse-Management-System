@@ -22,6 +22,10 @@ W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani dan
 
 ## Jak izoluję test bazy
 
+W zadaniu kopii pobieram obraz SQL Server w osobnym kroku z limitem 5 minut. Test integration.py pokazuje etapy tworzenia i odtwarzania kopii oraz sprzątania zasobów. W tym laboratorium ograniczam pojedyncze polecenie do 180 sekund, także przy kopiowaniu plików. Przekroczenie limitu kończy test z nazwą operacji, bez wypisywania jej argumentów i częściowego wyjścia, które mogą zawierać dane dostępowe. Nie zmieniam w ten sposób limitów rzeczywistych kopii operatorskich.
+
+Przy komunikacie The operation was canceled sprawdzam adnotacje i czas wykonania zadania. Odróżniam przekroczenie limitu od anulowania starszego uruchomienia przez cancel-in-progress. Sam komunikat nie wskazuje błędu odtwarzania bazy.
+
 W [.github/scripts/test-database.ps1](../.github/scripts/test-database.ps1) tworzę nowy kontener bez publikowania portu SQL. Generuję losowe hasło, a w GitHub Actions maskuję je w logach. Tworzę wyłącznie uiwms_schema_test wewnątrz tego kontenera. Do inicjalizacji jednorazowego środowiska używam sa; nie traktuję tego jako konfiguracji konta wykonawczego aplikacji.
 
 Odmawiam uruchomienia przy istniejącym kontenerze o tej samej nazwie. W bloku finally usuwam tylko kontener utworzony przez ten skrypt. Po przerwaniu całego runnera polegam również na jego izolacji i usunięciu środowiska przez GitHub.
@@ -39,7 +43,7 @@ Domyślnie tworzę uiwms-ci-sql. Jeśli potrzebuję innej nazwy, podaję -Contai
 W [.github/dependabot.yml](../.github/dependabot.yml) konfiguruję sprawdzanie w poniedziałki o 08:00 w strefie Europe/Warsaw. Traktuję tę godzinę jako harmonogram sprawdzania, a nie gwarantowaną chwilę utworzenia PR.
 
 - W /backend sprawdzam Maven.
-- W /frontend sprawdzam npm wraz z lockfile. Łączę aktualizacje minor i patch w grupę, a major pozostawiam do osobnego przeglądu.
+- W /frontend sprawdzam npm wraz z lockfile. Vite i @vitejs/plugin-react aktualizuję w grupie vite-toolchain, ponieważ ich główne wersje muszą być zgodne. Wykluczam je z ogólnej grupy minor i patch. Pozostałe aktualizacje major przeglądam oddzielnie.
 - W obu katalogach aplikacji sprawdzam obrazy bazowe Dockerfile.
 - W głównym katalogu sprawdzam wersje GitHub Actions i grupuję ich aktualizacje.
 

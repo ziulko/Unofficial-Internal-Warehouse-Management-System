@@ -27,8 +27,11 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r tools/backups/requirements.txt
       - run: python -m unittest discover -s tools/backups -v
+      - name: Pull SQL Server fixture image
+        timeout-minutes: 5
+        run: docker pull mcr.microsoft.com/mssql/server:2019-latest
       - name: Restore a disposable SQL Server and uploads volume
-        run: python tools/backups/integration.py
+        run: python -u tools/backups/integration.py
       - name: Build images for the recovery panel lab
         run: |
           docker build -t uiwms-backend backend

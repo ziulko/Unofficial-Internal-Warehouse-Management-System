@@ -27,7 +27,10 @@ updates:
       timezone: Europe/Warsaw
     open-pull-requests-limit: 5
     groups:
+      vite-toolchain:
+        patterns: ['vite', '@vitejs/plugin-react']
       frontend-minor-and-patch:
+        exclude-patterns: ['vite', '@vitejs/plugin-react']
         update-types: [minor, patch]
 
   - package-ecosystem: docker

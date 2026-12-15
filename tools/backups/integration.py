@@ -11,6 +11,10 @@ import backup
 
 
 def main():
+    started = time.monotonic()
+    def progress(message):
+        print(f'[backup-lab +{time.monotonic()-started:.0f}s] {message}', flush=True)
+
     token = uuid.uuid4().hex[:12]
     source = 'uiwms-backup-test-' + token
     backend = source + '-backend'
@@ -20,17 +24,22 @@ def main():
     restored = None
     previous = os.environ.get('MSSQL_SA_PASSWORD')
     try:
+        progress('Starting isolated SQL Server')
         os.environ['MSSQL_SA_PASSWORD'] = secrets.token_urlsafe(32) + '!aA1'
         owned.append(backup.docker('run', '-d', '--name', source, '--network', 'none',
             '-e', 'ACCEPT_EULA=Y', '-e', 'MSSQL_SA_PASSWORD', image).decode().strip())
+        ready_deadline = time.monotonic() + 180
         for attempt in range(90):
             try:
                 backup.sql(source, 'SELECT 1;')
                 break
             except RuntimeError:
+                if time.monotonic() >= ready_deadline:
+                    raise RuntimeError('Fixture SQL Server startup timed out') from None
                 time.sleep(2)
         else:
             raise RuntimeError('Fixture SQL Server startup timed out')
+        progress('SQL Server ready; preparing fixture data and uploads')
         backup.docker('volume', 'create', volume)
         owned.append(backup.docker('create', '--name', backend, '--network', 'none',
             '-e', 'DATABASE_URL=jdbc:sqlserver://' + source + ':1433;databaseName=uiwms_fixture',
@@ -67,12 +76,15 @@ def main():
                 """)
             args = argparse.Namespace(database='uiwms_fixture', key=str(key), sql_container=source,
                 backend=backend, config=str(config), output=str(work / 'backups'), actor='isolated fixture', allow_maintenance=False)
+            progress('Creating encrypted fixture backup')
             created = backup.create(args)
+            progress('Changing fixture source after the snapshot')
             backup.sql(source, 'USE [uiwms_fixture]; UPDATE dbo.stock SET quantity=99;')
             attachment.write_bytes(b'changed after snapshot')
             backup.docker('cp', str(attachment), backend + ':/app/uploads/chat/' + blob_id)
             recovery_args = argparse.Namespace(command='restore', archive=created['path'], key=str(key), expected_id=created['id'],
                 sql_image=image, output=str(work / 'recovery'), keep=True)
+            progress('Restoring snapshot into an isolated SQL Server and checking files')
             restored = backup.restore(recovery_args)
             actual = backup.sql(restored['sql_container'], 'SET NOCOUNT ON; USE [recovered]; SELECT quantity FROM dbo.stock WHERE id=1;')
             assert actual == '12.500000', actual
@@ -86,6 +98,7 @@ def main():
             except ValueError:
                 pass
             # A fresh deployment may have an empty chat directory and no blobs.
+            progress('Testing snapshot and restore with an empty uploads directory')
             backup.sql(source, 'USE [uiwms_fixture]; DELETE FROM messaging.file_blobs;')
             backup.docker('run', '--rm', '--network', 'none', '--user', '0', '-v', volume + ':/app/uploads',
                 '--entrypoint', 'sh', image, '-c', 'rm -f /app/uploads/chat/' + blob_id)
@@ -97,6 +110,7 @@ def main():
             backup.restore(recovery_args)
         print('PASS: isolated SQL backup/restore, snapshot isolation from later writes, invoice hashes, attachment bytes, stock values and expected-ID guard.')
     finally:
+        progress('Cleaning up disposable test resources')
         if restored:
             backup.docker('rm', '-fv', restored['sql_container'])
             backup.docker('volume', 'rm', restored['uploads_volume'])
@@ -110,4 +124,5 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    with backup.command_timeout(180):
+        main()
