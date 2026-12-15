@@ -803,3 +803,13 @@ Data: 2026-12-15
 - W drugim nieudanym PR-ze potwierdziłem konflikt plugin-react 6.3.1 z Vite 7.3.8. Dodałem grupę vite-toolchain w Dependabocie, aby propozycje aktualizacji Vite i wtyczki React przygotowywać razem. Wykluczyłem oba pakiety z ogólnej grupy minor i patch.
 
 Weryfikacja: wykonałem 30 testów Python na Windows i Linuxie; na Windows pominąłem jeden test uprawnień POSIX, który przeszedł na Linuxie. Pełny test kopii i odtworzenia zakończył się powodzeniem na obu systemach, również jako użytkownik Linux UID 1001. Sprawdziłem workflow przez actionlint. Nie odtworzyłem dwudziestominutowego zawieszenia; nowe komunikaty i limity pozwolą ustalić operację przy ponownym wystąpieniu problemu. Istniejące PR-y Dependabota wymagają ponownego sprawdzenia po zastosowaniu konfiguracji.
+
+## Hotfix 52.3 - Jedna kompilacja backendu w CI
+
+Data: 2026-12-15
+
+- Usunąłem ponowną kompilację Maven z budowania obrazu do testów kopii. W logu tej operacji potwierdziłem odpowiedź HTTP 429 z Maven Central podczas pobierania nadrzędnego POM Spring Boot.
+- JAR przygotowuję w zadaniu Backend po testach, zapisuję jego SHA-256 i przekazuję go do zadania kopii przez artefakt z tego samego wykonania workflow. Sprawdzam sumę kontrolną przed budowaniem obrazu. Pakiet zachowuję przez jeden dzień, bez konfiguracji lokalnej i cache Maven.
+- Dodałem cel ci-runtime, który kopiuje gotowy JAR z osobnego kontekstu budowania. Standardowe budowanie aplikacji nadal kompiluje źródła. Oba warianty korzystają ze wspólnego etapu runtime-base, z tym samym użytkownikiem i sposobem uruchomienia.
+
+Weryfikacja: zbudowałem standardowy obraz z użyciem lokalnego cache oraz obraz z gotowego JAR-a. Potwierdziłem pominięcie Mavena w wariancie CI, zgodność sumy pakietu i konfiguracji uruchomienia. Pełne laboratorium uprawnień, przerwy technicznej, kopii, odtwarzania i powrotu z konsoli przeszło z obrazem artefaktowym. Workflow sprawdziłem przez actionlint.

@@ -16,6 +16,10 @@ W pliku [.github/workflows/ci.yml](../.github/workflows/ci.yml) utrzymuję zadan
 | Frontend | W Node.js 24 wykonuję npm ci oraz npm run build. Sprawdzam TypeScript i budowę Vite. |
 | Baza | Na oddzielnym SQL Server 2019 wykonuję wszystkie migracje, walidację Flyway oraz invariants.sql i insufficient_stock.sql. |
 
+Plik JAR buduję raz w zadaniu Backend, po testach JUnit. Zapisuję jego SHA-256 i przekazuję pakiet do zadania kopii przez artefakt z nazwą zawierającą commit. Pobieram go z tego samego wykonania workflow i sprawdzam sumę kontrolną przed zbudowaniem obrazu. Przesyłam wyłącznie JAR i plik sumy, bez konfiguracji lokalnej i cache zależności. Artefakt zachowuję przez jeden dzień; po jego wygaśnięciu ponawiam także zadanie Backend.
+
+Do laboratorium kopii buduję cel ci-runtime z backend/Dockerfile, używając katalogu z pobranym JAR-em jako kontekstu budowania. Nie uruchamiam w nim ponownej kompilacji Maven ani pobierania zależności z Maven Central. Standardowe docker compose build nadal kompiluje backend ze źródeł. Przez wspólny etap runtime-base zachowuję ten sam użytkownik, katalogi, etykiety i sposób uruchomienia obu obrazów.
+
 Nie konfiguruję wdrożenia, publikacji obrazów ani tworzenia release. Nadaję tokenowi workflow wyłącznie contents: read i wyłączam zachowanie danych uwierzytelniających po checkout. Nie korzystam z sekretów repozytorium ani głównej bazy. Przerywam starsze wykonanie tego samego PR lub gałęzi, aby ograniczyć powielanie pracy.
 
 W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani danych użytkowników w artefaktach. W CI nie uruchamiam jeszcze pełnego zestawu scenariuszy HTTP ani testów interfejsu w przeglądarce. Testy jednostkowe frontendu mam jeszcze do przygotowania.
