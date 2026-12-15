@@ -792,3 +792,14 @@ Data: 2026-12-14
 - Do roadmapy dodałem CodeQL R16, Trivy R17, OWASP ZAP R18 i Dependency-Check R19 z priorytetami, zależnościami i warunkami ukończenia. Uzupełniłem oba README, wymagania oraz dokumentację CI i bezpieczeństwa.
 
 Weryfikacja: Gitleaks sprawdził 19 commitów na Windows i Linuxie bez zgłoszeń. Przeskanowałem też 302 pliki przeznaczone do publikacji. W osobnym repozytorium potwierdziłem wykrycie syntetycznego tokenu usuniętego z bieżących plików, kod błędu skanera i maskowanie wartości. Trzy testy raportu przeszły na obu systemach, w tym scenariusze brakującego lub uszkodzonego raportu i awarii skanera. Workflow sprawdziłem przez actionlint. Wynik GitHub Actions będzie dostępny po opublikowaniu konfiguracji.
+
+## Hotfix 52.2 - Diagnostyka testów kopii i zgodne aktualizacje Vite
+
+Data: 2026-12-15
+
+- Sprawdziłem anulowane zadanie kopii w Actions. Przekroczyło limit 20 minut podczas integration.py, bez wskazania konkretnej operacji w dotychczasowym logu.
+- Dodałem komunikaty etapów z czasem od rozpoczęcia testu oraz limit 180 sekund na polecenie w tym laboratorium. Obejmuję nim również kopiowanie plików. W błędzie podaję nazwę operacji, bez argumentów i częściowego wyjścia. Rzeczywiste kopie operatorskie zachowują dotychczasowe działanie.
+- Pobieranie obrazu SQL Server wydzieliłem do osobnego kroku CI z limitem 5 minut. Nie zwiększałem ogólnego limitu zadania.
+- W drugim nieudanym PR-ze potwierdziłem konflikt plugin-react 6.3.1 z Vite 7.3.8. Dodałem grupę vite-toolchain w Dependabocie, aby propozycje aktualizacji Vite i wtyczki React przygotowywać razem. Wykluczyłem oba pakiety z ogólnej grupy minor i patch.
+
+Weryfikacja: wykonałem 30 testów Python na Windows i Linuxie; na Windows pominąłem jeden test uprawnień POSIX, który przeszedł na Linuxie. Pełny test kopii i odtworzenia zakończył się powodzeniem na obu systemach, również jako użytkownik Linux UID 1001. Sprawdziłem workflow przez actionlint. Nie odtworzyłem dwudziestominutowego zawieszenia; nowe komunikaty i limity pozwolą ustalić operację przy ponownym wystąpieniu problemu. Istniejące PR-y Dependabota wymagają ponownego sprawdzenia po zastosowaniu konfiguracji.

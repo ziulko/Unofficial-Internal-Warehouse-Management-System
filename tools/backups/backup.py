@@ -22,10 +22,33 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 ROOT = Path(__file__).resolve().parents[2]
 MAGIC = b'UIWMSBK1'
 CHUNK = 1024 * 1024
+COMMAND_TIMEOUT_SECONDS = None
+
+
+@contextlib.contextmanager
+def command_timeout(seconds):
+    """Bound subprocesses in disposable labs; normal operator runs remain unchanged."""
+    if seconds <= 0:
+        raise ValueError('Command timeout must be positive')
+    global COMMAND_TIMEOUT_SECONDS
+    previous = COMMAND_TIMEOUT_SECONDS
+    COMMAND_TIMEOUT_SECONDS = seconds
+    try:
+        yield
+    finally:
+        COMMAND_TIMEOUT_SECONDS = previous
+
+
+def _run_process(command, **kwargs):
+    try:
+        return subprocess.run(command, timeout=COMMAND_TIMEOUT_SECONDS, **kwargs)
+    except subprocess.TimeoutExpired:
+        # Never include arguments, stdin or partial output in a public CI error.
+        raise TimeoutError(f'{command[0]} {command[1] if len(command) > 1 else ""} operation exceeded {COMMAND_TIMEOUT_SECONDS}s') from None
 
 
 def run(*args, data=None):
-    result = subprocess.run(args, input=data, capture_output=True)
+    result = _run_process(args, input=data, capture_output=True)
     if result.returncode:
         # Docker/SQL output may contain private configuration. Keep it off logs.
         error = RuntimeError(f'{args[0]} {args[1] if len(args) > 1 else ""} operation failed (exit {result.returncode})')
@@ -250,7 +273,7 @@ def create_locked(args):
             # Docker cp includes mounted volume contents, even with backend stopped.
             uploads_tar = work / 'uploads.tar'
             with uploads_tar.open('wb') as stream:
-                result = subprocess.run(['docker', 'cp', args.backend + ':/app/uploads/.', '-'], stdout=stream, stderr=subprocess.PIPE)
+                result = _run_process(['docker', 'cp', args.backend + ':/app/uploads/.', '-'], stdout=stream, stderr=subprocess.PIPE)
                 if result.returncode:
                     raise RuntimeError('Cannot copy upload volume')
             uploads = content / 'uploads'
@@ -390,7 +413,7 @@ def restore(args):
             try:
                 volume_tar = work / 'restored-volume.tar'
                 with volume_tar.open('wb') as stream:
-                    result = subprocess.run(['docker', 'cp', reader + ':/restore/.', '-'], stdout=stream, stderr=subprocess.PIPE)
+                    result = _run_process(['docker', 'cp', reader + ':/restore/.', '-'], stdout=stream, stderr=subprocess.PIPE)
                     if result.returncode:
                         raise RuntimeError('Cannot validate restored volume')
                 actual_files = {}
