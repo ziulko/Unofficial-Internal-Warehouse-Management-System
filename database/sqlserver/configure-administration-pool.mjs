@@ -15,6 +15,11 @@ const data=before.data,department=data.departments.find(d=>d.name==='Administrac
 const codes=['orders.read','orders.create','calendar.manage','invoices.read','invoices.manage'];
 for(const code of codes)assert.ok(data.permissions.some(p=>p.code===code&&p.delegable&&p.implemented&&data.modules.some(m=>m.code===p.moduleCode&&m.implemented&&m.active)),'Unavailable permission '+code);
 const oldDetail=(await client.request('/departments/'+department.id)).data;
+/**
+ * Zapisuję stanowiska i członków działu w porównywalnej reprezentacji JSON na potrzeby kontroli zmian.
+ * @param detail szczegóły wybranego zasobu
+ * @returns tekst JSON ze stanowiskami i członkami działu
+ */
 const unchanged=detail=>JSON.stringify({positions:detail.positions,members:detail.members});
 const oldFlags=JSON.stringify(me);
 const entries=codes.map(code=>({code,enabled:true,delegateToHeads:true}));

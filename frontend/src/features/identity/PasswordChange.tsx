@@ -3,8 +3,18 @@ import { useState, type FormEvent } from 'react';
 import { mutate } from '@/lib/api';
 import { PasswordField } from '@/components/ui/PasswordField';
 
+/**
+ * Buduję widok zmiany hasła i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola required, onChanged.
+ * @returns elementy React składające się na opisany widok
+ */
 export function PasswordChange({ required = false, onChanged }: { required?: boolean; onChanged: () => void }) {
   const [pending, setPending] = useState(false); const [error, setError] = useState('');
+  /**
+   * Obsługuję zatwierdzenie formularza zmiany hasła.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @returns Promise zakończenia operacji
+   */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
     if (data.get('newPassword') !== data.get('confirmPassword')) { setError('Nowe hasło i jego powtórzenie muszą być identyczne.'); return; }

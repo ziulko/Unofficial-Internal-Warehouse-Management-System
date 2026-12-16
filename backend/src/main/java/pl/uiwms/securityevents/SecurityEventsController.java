@@ -15,13 +15,34 @@ public class SecurityEventsController {
     private final CurrentAccess access;
     private final JdbcTemplate jdbc;
     private final SecurityEventLog log;
+    /**
+     * Przygotowuję obiekt SecurityEventsController z przekazanych danych i zależności.
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     * @param log rejestr zdarzeń bezpieczeństwa ({@code SecurityEventLog})
+     */
     public SecurityEventsController(CurrentAccess access,JdbcTemplate jdbc,SecurityEventLog log){this.access=access;this.jdbc=jdbc;this.log=log;}
+    /**
+     * Sprawdzam uprawnienia do zdarzeń bezpieczeństwa.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * Nie zwracam wartości.
+     */
     private void authorize(Authentication auth){
         var user=access.user(auth);
         if(!Set.of("ADMIN","OWNER").contains(user.role())||!user.canManageAccess()
             ||!Boolean.TRUE.equals(jdbc.queryForObject("SELECT iam.has_permission(?,'audit.read',NULL)",Boolean.class,user.id())))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
+    /**
+     * Odczytuję listę zdarzeń bezpieczeństwa.
+     * Zapytania obejmują tabele: audit.security_events.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param eventType kod rodzaju zdarzenia bezpieczeństwa ({@code String})
+     * @param from początek zakresu ({@code Instant})
+     * @param beforeId identyfikator before ({@code Long})
+     * @param limit maksymalna liczba zwracanych wpisów ({@code int})
+     * @return kolekcja wyników dotyczących zdarzeń bezpieczeństwa
+     */
     @GetMapping public Object list(Authentication auth,@RequestParam(required=false) String eventType,
         @RequestParam(required=false) Instant from,@RequestParam(required=false) Long beforeId,
         @RequestParam(defaultValue="50") int limit){
@@ -37,5 +58,10 @@ public class SecurityEventsController {
         SecurityEventContext.mark(SecurityEventType.SECURITY_EVENTS_VIEWED,SecurityReason.AUDIT_READ);
         return Map.of("items",rows,"hasMore",more);
     }
+    /**
+     * Sprawdzam dostęp do audytu, oznaczam jego odczyt i zwracam stan kolejki oraz trwałego zapisu zdarzeń.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return dane operacji zdarzeń bezpieczeństwa przeznaczone do odpowiedzi API
+     */
     @GetMapping("/status") public Object status(Authentication auth){authorize(auth);SecurityEventContext.mark(SecurityEventType.SECURITY_EVENTS_VIEWED,SecurityReason.AUDIT_READ);return log.status();}
 }

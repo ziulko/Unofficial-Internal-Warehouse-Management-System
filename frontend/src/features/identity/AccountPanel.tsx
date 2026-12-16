@@ -9,11 +9,21 @@ interface Account { id: number; username: string; role: string; mustChangePasswo
 interface Created { username: string; oneTimePassword: string | null }
 const permissionLabels = [ ['compensation.read', 'Podgląd wynagrodzeń'], ['compensation.manage', 'Nadawanie stawek'], ['credentials.reset', 'Resetowanie haseł innych osób'], ['accounts.create', 'Tworzenie kont'], ['access.manage', 'Zarządzanie dostępem'] ] as const;
 
+/**
+ * Pokazuję jednorazowe dane nowego konta do skopiowania przez osobę tworzącą pracownika.
+ * Dane wejściowe: pola value.
+ * @returns elementy React składające się na opisany widok
+ */
 export function OneTimeCredentials({ value }: { value: Created }) {
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return <div className="credential-notice" role="status"><strong>Dane dostępu - przekaż je pracownikowi bezpiecznym kanałem</strong><p>Login: <code>{displayText(value.username)}</code></p>{value.oneTimePassword && <p>Hasło początkowe: <code className="one-time-secret">{displayText(value.oneTimePassword)}</code></p>}<p>Hasło wygenerowane jest pokazywane tylko teraz. Przy pierwszym logowaniu pracownik musi ustawić własne.</p><button type="button" className="secondary-button" onClick={() => setVisible(false)}>Ukryj dane</button></div>;
 }
+/**
+ * Buduję widok konta pracownika i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola employeeId, user.
+ * @returns elementy React składające się na opisany widok
+ */
 export function AccountPanel({ employeeId, user }: { employeeId: number; user: SessionUser }) {
   const [account, setAccount] = useState<Account | null>(null); const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [pending, setPending] = useState(false);
@@ -23,6 +33,12 @@ export function AccountPanel({ employeeId, user }: { employeeId: number; user: S
     api<Account | { exists: false }>(`/employees/${employeeId}/account`).then(result => { if (active) setAccount('id' in result ? result : null); }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, [employeeId, revision]);
+  /**
+   * Obsługuję wybraną akcję dla konta pracownika.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @param kind rodzaj operacji lub zasobu
+   * @returns Promise zakończenia operacji
+   */
   async function action(event: FormEvent<HTMLFormElement>, kind: 'create' | 'reset' | 'access') {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
     setPending(true); setError(''); setNotice(''); setSecret(null);

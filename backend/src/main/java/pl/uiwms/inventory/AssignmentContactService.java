@@ -12,7 +12,25 @@ import pl.uiwms.messaging.ChatService;
 @Service
 public class AssignmentContactService {
  private final JdbcTemplate jdbc;private final CurrentAccess access;private final InventoryController inventory;private final ChatService chat;private final ObjectMapper json=new ObjectMapper();
+ /**
+  * Przygotowuję obiekt AssignmentContactService z przekazanych danych i zależności.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+  * @param inventory serwis operacji magazynowych i kontroli lokalizacji ({@code InventoryController})
+  * @param chat serwis tworzenia rozmów i zapisu wiadomości ({@code ChatService})
+  */
  public AssignmentContactService(JdbcTemplate jdbc,CurrentAccess access,InventoryController inventory,ChatService chat){this.jdbc=jdbc;this.access=access;this.inventory=inventory;this.chat=chat;}
+ /**
+  * Wysyłam przypomnienie do jedynego aktywnego konta pracownika: powiadomienie albo wiadomość prywatną z listą jego niezwróconych narzędzi z sektora danego wydania.
+  * Zapytania obejmują tabele: inventory.asset_assignments, inventory.assets, inventory.issue_document_assets, inventory.issue_documents oraz powiązane dane.
+  * Zmiany wykonuję w transakcji.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param id identyfikator zasobu objętego operacją przypomnień o wydanych narzędziach ({@code long})
+  * @param requestId identyfikator żądania używany przy kontroli ponowień ({@code UUID})
+  * @param message true wybiera wiadomość prywatną, false powiadomienie ({@code boolean})
+  * @return mapa z channelId rozmowy albo id powiadomienia; requestId chroni przed ponownym wysłaniem tej samej operacji
+  */
  @Transactional public Object send(Authentication auth,long id,UUID requestId,boolean message){
   var sender=access.user(auth);
   var rows=jdbc.queryForList("SELECT aa.employee_id,COALESCE(d.location_id,a.location_id) AS sourceLocation FROM inventory.asset_assignments aa JOIN inventory.assets a ON a.id=aa.asset_id LEFT JOIN inventory.issue_document_assets da ON da.assignment_id=aa.id LEFT JOIN inventory.issue_documents d ON d.id=da.document_id WHERE aa.id=?",id);
@@ -38,7 +56,17 @@ public class AssignmentContactService {
   try{jdbc.update("UPDATE messaging.messages SET tool_reminder_json=? WHERE id=?",json.writeValueAsString(tools),sent.get("id"));}catch(Exception e){throw new IllegalStateException(e);}
   return Map.of("channelId",channel);
  }
+ /**
+  * Przygotowuję treść żądania przypomnień o wydanych narzędziach.
+  * @param id identyfikator zasobu objętego operacją przypomnień o wydanych narzędziach ({@code long})
+  * @return tekst ustalony przez metodę dla przypomnień o wydanych narzędziach
+  */
  private String body(long id){return "Przypomnienie o wydanych narzędziach (wydanie #"+id+"). Poniżej znajduje się lista niezwróconych urządzeń z tego sektora magazynu, aktualna w chwili wysłania. Sprawdź szczegóły w swoim profilu. W sprawie zwrotu lub wyjaśnienia braków skontaktuj się ze mną — nadawcą tej wiadomości — albo z pracownikiem magazynu.";}
+ /**
+  * Rezerwuję punkt integracji poczty; ta metoda nie wysyła jeszcze wiadomości.
+  * @param assignmentId identyfikator przypisania ({@code long})
+  * Nie zwracam wartości.
+  */
  public void sendEmail(long assignmentId){ /* Future mail integration. */ }
 }
 

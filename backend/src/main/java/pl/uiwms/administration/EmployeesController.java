@@ -23,16 +23,50 @@ import pl.uiwms.departments.DepartmentsService;
 @RequestMapping("/api/v1/employees")
 public class EmployeesController {
     private final EmployeeService service;
+    /**
+     * Przygotowuję obiekt EmployeesController z przekazanych danych i zależności.
+     * @param service serwis realizujący operację biznesową ({@code EmployeeService})
+     */
     public EmployeesController(EmployeeService service) { this.service = service; }
 
+    /**
+     * Odczytuję listę pracowników.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param page numer strony wyników ({@code int})
+     * @param q tekst wyszukiwania ({@code String})
+     * @param attentionOnly flaga ograniczająca wynik do pozycji wymagających uwagi ({@code boolean})
+     * @return kolekcja wyników dotyczących pracowników
+     */
     @GetMapping
     public EmployeePage list(Authentication auth, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue="false") boolean attentionOnly) { return service.list(auth, page, q, attentionOnly); }
+    /**
+     * Przygotowuję opcje pracowników.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return wynik operacji w postaci Options
+     */
     @GetMapping("/options")
     public Options options(Authentication auth) { return service.options(auth); }
+    /**
+     * Odczytuję profil w zakresie pracowników.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją pracowników ({@code long})
+     * @return wynik operacji w postaci Profile
+     */
     @GetMapping("/{id}")
     public Profile profile(Authentication auth, @PathVariable long id) { return service.profile(auth, id); }
+    /**
+     * Odczytuję własny profil pracowniczy powiązany z bieżącym kontem.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return profil bieżącej sesji z uprawnieniami i powiązaniem pracownika
+     */
     @GetMapping("/me")
     public Profile me(Authentication auth) { return service.ownProfile(auth); }
+    /**
+     * Tworzę nowy wpis pracowników.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param input dane operacji opisane przez typ NewEmployee ({@code NewEmployee})
+     * @return wynik operacji w postaci Profile
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Profile create(Authentication auth, @Valid @RequestBody NewEmployee input) { return service.create(auth, input); }
@@ -67,6 +101,26 @@ public class EmployeesController {
         @Pattern(regexp = "GROSS|NET|INVOICE") String amountBasis,
         @Valid AccountInput account
     ) {
+        /**
+         * Przygotowuję obiekt NewEmployee z przekazanych danych i zależności.
+         * @param firstName imię pracownika ({@code String})
+         * @param lastName nazwisko pracownika ({@code String})
+         * @param email adres e-mail ({@code String})
+         * @param hiredOn data rozpoczęcia zatrudnienia ({@code LocalDate})
+         * @param departmentId identyfikator działu ({@code Long})
+         * @param positionTitle nazwa stanowiska ({@code String})
+         * @param positionId identyfikator stanowiska ({@code Long})
+         * @param contractTypeId identyfikator rodzaju umowy ({@code Long})
+         * @param contractNumber numer umowy ({@code String})
+         * @param validFrom data początku obowiązywania ({@code LocalDate})
+         * @param validTo data końca obowiązywania ({@code LocalDate})
+         * @param weeklyHours liczba godzin pracy w tygodniu ({@code BigDecimal})
+         * @param rateAmount kwota stawki ({@code BigDecimal})
+         * @param rateCurrency waluta stawki ({@code String})
+         * @param rateBasis podstawa naliczania stawki ({@code String})
+         * @param amountBasis podstawa podanej kwoty ({@code String})
+         * @param account dane konta użytkownika ({@code AccountInput})
+         */
         public NewEmployee {
             firstName = EmployeeValidation.name(firstName); lastName = EmployeeValidation.name(lastName); email = EmployeeValidation.email(email);
         }
@@ -79,6 +133,14 @@ class EmployeeService {
     private final CurrentAccess access;
     private final AccountsService accounts;
     private final DepartmentsService departments;private final pl.uiwms.governance.ConfigurationHealth health;
+    /**
+     * Przygotowuję obiekt EmployeeService z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     * @param accounts serwis zarządzania kontami i hasłami ({@code AccountsService})
+     * @param departments działy objęte operacją ({@code DepartmentsService})
+     * @param health serwis diagnostyki konfiguracji i brakujących uprawnień ({@code pl.uiwms.governance.ConfigurationHealth})
+     */
     EmployeeService(JdbcTemplate jdbc, CurrentAccess access, AccountsService accounts, DepartmentsService departments,pl.uiwms.governance.ConfigurationHealth health) { this.jdbc = jdbc; this.access = access; this.accounts = accounts; this.departments=departments;this.health=health; }
     private static final String EMPLOYEE_SQL = """
         SELECT e.*,org.employee_level(e.id) AS organization_level,
@@ -87,15 +149,46 @@ class EmployeeService {
           WHERE ed.employee_id = e.id AND ed.valid_from <= ? AND (ed.valid_to IS NULL OR ed.valid_to >= ?)) AS departments
         FROM hr.employees e
         """;
+    /**
+     * Wyznaczam bieżącą datę używaną przez moduł.
+     * @return wynik operacji w postaci LocalDate
+     */
     private LocalDate today() { return LocalDate.now(ZoneId.of("Europe/Warsaw")); }
+    /**
+     * Odczytuję lub przygotowuję dane wskazanego pracownika.
+     * @param rs wiersz odczytywany z wyniku SQL ({@code java.sql.ResultSet})
+     * @param row wiersz lub jego indeks ({@code int})
+     * @return wynik operacji w postaci EmployeesController.Employee
+     */
     private EmployeesController.Employee employee(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new EmployeesController.Employee(rs.getLong("id"), rs.getString("employee_number"), rs.getString("first_name"),
             rs.getString("last_name"), rs.getString("email"), rs.getDate("hired_on").toLocalDate(), date(rs, "left_on"), rs.getString("departments"), java.util.HexFormat.of().formatHex(rs.getBytes("version")),warningCodes(rs.getInt("position_flags")),rs.getString("organization_level"),rs.getString("leading_groups"));
     }
+    /**
+     * Wyznaczam kody ostrzeżeń dotyczących przypisań pracownika.
+     * @param flags flagi sterujące działaniem ({@code int})
+     * @return kolekcja wyników dotyczących pracowników
+     */
     private List<String> warningCodes(int flags){var result=new java.util.ArrayList<String>();if((flags&1)!=0)result.add("NO_POSITION");if((flags&2)!=0)result.add("INACTIVE_POSITION");if((flags&4)!=0)result.add("RETIRED_POSITION");if((flags&8)!=0)result.add("INACTIVE_DEPARTMENT");if((flags&16)!=0)result.add("PENDING_ACCESS");return result;}
+    /**
+     * Normalizuję lub formatuję datę używaną w operacji.
+     * @param rs wiersz odczytywany z wyniku SQL ({@code java.sql.ResultSet})
+     * @param column nazwa kolumny SQL ({@code String})
+     * @return wynik operacji w postaci LocalDate
+     */
     private LocalDate date(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
         var value = rs.getDate(column); return value == null ? null : value.toLocalDate();
     }
+    /**
+     * Odczytuję listę pracowników.
+     * Zapytania obejmują tabele: hr.employee_departments, org.departments, hr.employees.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param page numer strony wyników ({@code int})
+     * @param q tekst wyszukiwania ({@code String})
+     * @param attentionOnly flaga ograniczająca wynik do pozycji wymagających uwagi ({@code boolean})
+     * @return kolekcja wyników dotyczących pracowników
+     */
     public EmployeesController.EmployeePage list(Authentication auth, int page, String q,boolean attentionOnly) {
         access.require(auth, false);
         if (page < 0 || page > 1000000) throw bad("Nieprawidłowy numer strony.");
@@ -120,6 +213,13 @@ class EmployeeService {
         var warnings=departments.mine(auth).stream().flatMap(d->health.department(d.id()).stream()).toList();
         return new EmployeesController.EmployeePage(items,page,10,total,attention,warnings);
     }
+    /**
+     * Przygotowuję opcje pracowników.
+     * Zapytania obejmują tabele: org.departments, hr.contract_types.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return wynik operacji w postaci EmployeesController.Options
+     */
     public EmployeesController.Options options(Authentication auth) {
         access.require(auth, false);
         return new EmployeesController.Options(
@@ -127,6 +227,14 @@ class EmployeeService {
             jdbc.query("SELECT id, name FROM hr.contract_types WHERE is_active = 1 ORDER BY name", (rs, row) -> new EmployeesController.Option(rs.getLong(1), rs.getString(2))),
             jdbc.queryForList("SELECT id FROM org.departments WHERE is_active=1",Long.class).stream().flatMap(id->departments.positions(id,false).stream()).toList());
     }
+    /**
+     * Odczytuję profil w zakresie pracowników.
+     * Zapytania obejmują tabele: hr.employee_departments, org.departments, hr.employment_contracts, hr.contract_types oraz powiązane dane.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją pracowników ({@code long})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     public EmployeesController.Profile profile(Authentication auth, long id) {
         var user = access.user(auth);
         boolean self = user.employeeId() != null && user.employeeId() == id;
@@ -157,15 +265,36 @@ class EmployeeService {
             (rs,n)->new EmployeesController.EmploymentPeriod(rs.getLong("id"),date(rs,"valid_from"),date(rs,"valid_to")),id);
         return new EmployeesController.Profile(rows.getFirst(), assignments, contracts, showCompensation, null, periods);
     }
+    /**
+     * Odczytuję profil pracownika powiązanego z bieżącym kontem.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     public EmployeesController.Profile ownProfile(Authentication auth) {
         var user = access.user(auth);
         if (user.employeeId() == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Twoje konto nie jest jeszcze powiązane z kartą pracownika.");
         return profile(auth, user.employeeId());
     }
+    /**
+     * Wyliczam miesięczny szacunek wynagrodzenia na podstawie stawki i czasu pracy.
+     * @param amount kwota ({@code BigDecimal})
+     * @param basis podstawa rozliczenia ({@code String})
+     * @param weeklyHours liczba godzin pracy w tygodniu ({@code BigDecimal})
+     * @return miesięczny szacunek wynagrodzenia, a nie rozliczona wypłata
+     */
     private BigDecimal monthly(BigDecimal amount, String basis, BigDecimal weeklyHours) {
         if (basis.equals("MONTH")) return amount;
         return weeklyHours == null ? null : amount.multiply(weeklyHours).multiply(BigDecimal.valueOf(52)).divide(BigDecimal.valueOf(12), 2, java.math.RoundingMode.HALF_UP);
     }
+    /**
+     * Tworzę nowy wpis pracowników.
+     * Zapytania obejmują tabele: org.departments, hr.contract_types.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param input dane operacji opisane przez typ EmployeesController.NewEmployee ({@code EmployeesController.NewEmployee})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile create(Authentication auth, EmployeesController.NewEmployee input) {
         var user = access.requireCreation(auth);
@@ -204,5 +333,10 @@ class EmployeeService {
         var profile = profile(auth, id);
         return new EmployeesController.Profile(profile.employee(), profile.assignments(), profile.contracts(), profile.compensationVisible(), createdAccount, profile.employmentPeriods());
     }
+    /**
+     * Przygotowuję odpowiedź błędu niepoprawnych danych wejściowych.
+     * @param message treść komunikatu ({@code String})
+     * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+     */
     private ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
 }

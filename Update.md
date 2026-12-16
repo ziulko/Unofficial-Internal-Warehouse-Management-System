@@ -813,3 +813,14 @@ Data: 2026-12-15
 - Dodałem cel ci-runtime, który kopiuje gotowy JAR z osobnego kontekstu budowania. Standardowe budowanie aplikacji nadal kompiluje źródła. Oba warianty korzystają ze wspólnego etapu runtime-base, z tym samym użytkownikiem i sposobem uruchomienia.
 
 Weryfikacja: zbudowałem standardowy obraz z użyciem lokalnego cache oraz obraz z gotowego JAR-a. Potwierdziłem pominięcie Mavena w wariancie CI, zgodność sumy pakietu i konfiguracji uruchomienia. Pełne laboratorium uprawnień, przerwy technicznej, kopii, odtwarzania i powrotu z konsoli przeszło z obrazem artefaktowym. Workflow sprawdziłem przez actionlint.
+
+## Update 56 - Dokumentacja metod i funkcji
+
+Data: 2026-12-16
+
+- Opisałem 1017 nazwanych metod, konstruktorów i funkcji w backendzie, frontendzie oraz skryptach administracyjnych i testowych.
+- Dodałem Javadoc w Javie, JSDoc w TypeScript i JavaScript, docstringi w Pythonie oraz pomoc funkcji PowerShell. Wyjaśniam przyjmowane dane, wykonywane operacje i zwracane wyniki.
+- Przy operacjach z uprawnieniami, bazą danych, plikami i kopiami zapasowymi opisałem istotne kontrole oraz skutki wywołania. Przy niewdrożonej integracji poczty zaznaczyłem, że metoda nie wysyła wiadomości.
+- Po przeglądzie doprecyzowałem opisy wyników, flag i warunków dostępu. Rozróżniłem przygotowanie planu zwrotu od jego zapisu, oznaczenie wiadomości jako przeczytanej od jej pobrania oraz zlecenie agentowi od wykonania operacji.
+
+Weryfikacja: sprawdziłem kompletność komentarzy przy nazwanych deklaracjach. Porównałem tokeny Javy i PowerShell oraz strukturę wykonywanego kodu TypeScript, JavaScript i Pythona ze stanem przed edycją. Zbudowałem backend z testami JUnit oraz frontend z kontrolą TypeScript w Dockerze. Wykonałem 30 testów kopii zapasowych i 3 testy raportu Gitleaks; jeden test uprawnień POSIX został pominięty na Windows. Po przeglądzie komentarzy ponowiłem porównanie kodu oraz skan Gitleaks obejmujący 303 pliki do publikacji, bez zgłoszeń. W dodanych liniach nie znalazłem adresów e-mail, prywatnych ścieżek użytkownika, kluczy prywatnych ani rozpoznawalnych tokenów.

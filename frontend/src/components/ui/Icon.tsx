@@ -1,3 +1,8 @@
+/**
+ * Buduję widok ikon interfejsu i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola name, className.
+ * @returns elementy React składające się na opisany widok
+ */
 export function Icon({ name, className = '' }: { name: string; className?: string }) {
   const paths: Record<string, string> = {
     refresh: 'M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5',

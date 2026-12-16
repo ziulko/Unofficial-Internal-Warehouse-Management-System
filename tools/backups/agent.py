@@ -18,15 +18,40 @@ ZONE = ZoneInfo('Europe/Warsaw')
 
 
 def now():
+    """Wyznaczam bieżący czas w UTC do zapisów harmonogramu i dzienników.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        obiekt datetime ze strefą UTC.
+    """
     return dt.datetime.now(UTC)
 
 
 def read(name, default=None):
+    """Odczytuję dokument JSON ze stanu sterującego; przy braku pliku korzystam z wartości domyślnej.
+
+    Args:
+        name: nazwa elementu.
+        default: wartość przy braku danych.
+
+    Returns:
+        odczytany dokument albo wartość domyślna.
+    """
     path = CONTROL / name
     return json.loads(path.read_text('utf-8-sig')) if path.exists() else (default or {})
 
 
 def write(name, value):
+    """Zapisuję stan JSON przez plik tymczasowy i atomową podmianę, zachowując dostęp wymagany przez backend.
+
+    Args:
+        name: nazwa elementu.
+        value: wartość wejściowa do sprawdzenia lub przekształcenia.
+
+    Returns:
+        brak wartości; aktualizuję plik stanu.
+    """
     target = CONTROL / name
     existed=target.parent.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +65,15 @@ def write(name, value):
 
 
 def slot(settings, instant):
+    """Wyznaczam ostatni termin harmonogramu w strefie Europe/Warsaw i przeliczam go na UTC.
+
+    Args:
+        settings: ustawienia mechanizmu.
+        instant: chwila, dla której sprawdzam harmonogram.
+
+    Returns:
+        chwila rozpoczęcia właściwego okna technicznego.
+    """
     hour, minute = map(int, settings.get('time', '00:00').split(':'))
     local = instant.astimezone(ZONE)
     candidate=local.replace(hour=hour,minute=minute,second=0,microsecond=0)
@@ -49,6 +83,16 @@ def slot(settings, instant):
 
 
 def due(settings, ledger, instant):
+    """Sprawdzam aktywność harmonogramu, bieżące okno, odroczenie i rejestr wykonanego terminu.
+
+    Args:
+        settings: ustawienia mechanizmu.
+        ledger: rejestr wykonanych terminów.
+        instant: chwila, dla której sprawdzam harmonogram.
+
+    Returns:
+        True, gdy należy rozpocząć zaplanowaną operację.
+    """
     start = slot(settings, instant)
     end = start + dt.timedelta(minutes=settings.get('windowMinutes', 60))
     # Do not catch up a missed midnight pause in working hours.
@@ -58,6 +102,17 @@ def due(settings, ledger, instant):
 
 
 def maintenance(active, end=None, admin=False, failed=False):
+    """Zapisuję stan przerwy technicznej, epokę sesji i publiczny komunikat dla ekranu logowania.
+
+    Args:
+        active: informacja o aktywności.
+        end: koniec okresu lub okna technicznego.
+        admin: flaga dopuszczenia administratora.
+        failed: informacja o błędzie operacji.
+
+    Returns:
+        brak wartości; aktualizuję prywatny i publiczny stan przerwy.
+    """
     previous = read('maintenance.json')
     epoch = previous.get('epoch', '') if previous.get('active') else uuid.uuid4().hex
     value = {'active': active, 'adminAllowed': admin, 'epoch': epoch,
@@ -68,6 +123,14 @@ def maintenance(active, end=None, admin=False, failed=False):
 
 
 def options(actor='system schedule'):
+    """Składam argumenty mechanizmu kopii z konfiguracji środowiska i ustawień agenta.
+
+    Args:
+        actor: autor operacji.
+
+    Returns:
+        obiekt Namespace z parametrami operacji.
+    """
     return argparse.Namespace(database=os.environ.get('BACKUP_DATABASE', 'uiwms'),
         backend=os.environ.get('BACKUP_BACKEND', 'uiwms-backend-1'),
         sql_container=os.environ.get('BACKUP_SQL_CONTAINER', 'sqlserver'),
@@ -79,6 +142,14 @@ def options(actor='system schedule'):
 
 
 def catalog(args):
+    """Odczytuję lokalne archiwa, ich sumy i raporty weryfikacji, aby odświeżyć katalog panelu kopii.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        lista metadanych dostępnych archiwów.
+    """
     key_fingerprint=backup.hashlib.sha256(backup.key_bytes(args.key)).hexdigest()[:16]
     prior = {item['file']: item for item in read('catalog.json', {'items': []})['items']}
     items = []
@@ -113,6 +184,15 @@ def catalog(args):
 
 
 def archive_for(archive_id, args):
+    """Odnajduję archiwum o wskazanym identyfikatorze w dostępnym katalogu kopii.
+
+    Args:
+        archive_id: identyfikator wybranej kopii.
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        ścieżka wybranego archiwum albo błąd braku kopii.
+    """
     if not isinstance(archive_id, str) or not backup.re.fullmatch('[a-f0-9]{32}', archive_id):
         raise ValueError('Invalid archive ID')
     matches = [item for item in read('catalog.json', {'items': []})['items'] if item['id'] == archive_id and item['validation'] != 'failed']
@@ -127,6 +207,15 @@ def archive_for(archive_id, args):
 
 
 def perform(request, scheduled=False):
+    """Obsługuję zlecenie agenta, zapisując jego przebieg, stan przerwy i wynik operacji.
+
+    Args:
+        request: żądanie operacji.
+        scheduled: flaga uruchomienia z harmonogramu.
+
+    Returns:
+        brak wartości; zapisuję wynik zlecenia w katalogu sterującym.
+    """
     import recovery
     actor = request.get('actor', {})
     args = options('user:' + str(actor.get('id', 0)) + ' ' + str(actor.get('name', 'system schedule')))
@@ -189,6 +278,13 @@ def perform(request, scheduled=False):
 
 
 def initialize():
+    """Przygotowuję brakujące ustawienia i pliki stanu mechanizmu.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; inicjalizuję stan na dysku.
+    """
     CONTROL.mkdir(parents=True, exist_ok=True)
     # Missing key must disable the agent before it can begin a maintenance pause.
     backup.key_bytes(options().key)
@@ -212,6 +308,13 @@ def initialize():
 
 
 def tick():
+    """Sprawdzam oczekujące zlecenia i aktualny stan mechanizmu podczas pojedynczego przebiegu agenta.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wykonuję potrzebne operacje i zapisuję ich stan.
+    """
     instant = now()
     write('agent.json', {'heartbeatAt': instant.isoformat()})
     state = read('maintenance.json')
@@ -239,6 +342,13 @@ def tick():
 if __name__ == '__main__':
     initialize()
     def heartbeat():
+        """Zapisuję informację, że agent działa, wraz z aktualnym czasem.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; aktualizuję sygnał działania agenta.
+        """
         while True:
             try: write('agent.json', {'heartbeatAt': now().isoformat()})
             except Exception: pass

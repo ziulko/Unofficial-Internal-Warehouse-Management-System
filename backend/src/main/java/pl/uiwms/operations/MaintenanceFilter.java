@@ -10,8 +10,25 @@ import pl.uiwms.identity.CurrentAccess;
 
 public class MaintenanceFilter extends OncePerRequestFilter {
  private final OperationsService operations;private final CurrentAccess access;
+ /**
+  * Przygotowuję obiekt MaintenanceFilter z przekazanych danych i zależności.
+  * @param operations serwis kopii, aktualizacji i przerwy technicznej ({@code OperationsService})
+  * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+  */
  public MaintenanceFilter(OperationsService operations,CurrentAccess access){this.operations=operations;this.access=access;}
+ /**
+  * Odrzucam żądanie i zapisuję odpowiedź wskazującą przyczynę.
+  * @param response odpowiedź HTTP ({@code HttpServletResponse})
+  * Nie zwracam wartości.
+  */
  public static void reject(HttpServletResponse response)throws IOException{response.setStatus(503);response.setHeader("Retry-After","30");response.setContentType("application/json;charset=UTF-8");response.getWriter().write("{\"code\":\"MAINTENANCE\",\"message\":\"Trwa przerwa techniczna. Spróbuj ponownie po jej zakończeniu.\"}");}
+ /**
+  * Sprawdzam żądanie HTTP w filtrze i przekazuję je dalej albo zapisuję odpowiedź odrzucającą.
+  * @param request bieżące żądanie HTTP ({@code HttpServletRequest})
+  * @param response odpowiedź HTTP ({@code HttpServletResponse})
+  * @param chain łańcuch filtrów HTTP ({@code FilterChain})
+  * Nie zwracam wartości.
+  */
  @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws ServletException,IOException{
   String uri=request.getRequestURI();if(!uri.startsWith("/api/")||Set.of("/api/v1/system/maintenance","/api/v1/auth/csrf","/api/v1/auth/logout").contains(uri)){chain.doFilter(request,response);return;}
   final java.util.Map<String,Object> state;try{state=operations.maintenance();}catch(Exception error){reject(response);return;}

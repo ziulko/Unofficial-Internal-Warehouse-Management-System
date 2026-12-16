@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';import{randomBytes}from'node:crypto';import{Client,sql}from'./http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__cap_contract_%';DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__cap_%';DECLARE @g TABLE(id bigint);INSERT @g SELECT id FROM org.work_groups WHERE name LIKE '__cap_%';
  DELETE org.department_supervision WHERE board_user_id IN(SELECT id FROM @u);DELETE org.work_group_members WHERE group_id IN(SELECT id FROM @g);DELETE org.work_groups WHERE id IN(SELECT id FROM @g);
@@ -15,15 +20,37 @@ const owner=new Client();let password;
 try{
  cleanup();assert.equal((await owner.login()).status,204);
  const opts=(await owner.request('/employees/options')).data,dept=opts.departments.find(d=>d.name==='Magazyn').id;
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param name nazwa elementu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @param client klient testowego API
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(name,role='EMPLOYEE',client=owner){const r=await client.post('/employees',{firstName:'Test',lastName:name,hiredOn:'2026-10-01',departmentId:dept,contractTypeId:opts.contractTypes[0].id,contractNumber:'__cap_contract_'+name,validFrom:'2026-10-01',weeklyHours:40,account:{username:'__cap_'+name,role}});assert.equal(r.status,201,JSON.stringify(r.data));return r.data;}
+ /**
+  * Przygotowuję stan interfejsu po pierwszym odczycie sesji.
+  * @param p dane przetwarzanego wpisu
+  * @returns lista przygotowanych wartości
+  */
  async function initialLogin(p){const c=new Client(),secret=randomBytes(24).toString('base64url');assert.equal((await c.login(p.createdAccount.username,p.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:p.createdAccount.oneTimePassword,newPassword:secret})).status,204);assert.equal((await c.login(p.createdAccount.username,secret)).status,204);return [c,secret];}
  const managed=await employee('Managed','ADMIN'),other=await employee('Otheradmin','ADMIN'),worker=await employee('Worker');
  let pair=await initialLogin(managed),admin=pair[0];password=pair[1];const [regular]=await initialLogin(worker);
  const endpoint='/administration/account-permissions';
  assert.equal((await admin.request(endpoint)).status,403);assert.equal((await regular.request(endpoint)).status,403);
+ /**
+  * Odczytuję listę scenariusza testowego.
+  * Nie przyjmuję argumentów.
+  * @returns kolekcja wyników dotyczących scenariusza testowego
+  */
  const list=async()=>{const r=await owner.request(endpoint);assert.equal(r.status,200);return r.data;};
  let row=(await list()).find(u=>u.id===managed.createdAccount.userId);
  const all={canCreateEmployees:true,canEditEmployees:true,canManageCompensation:true,canResetPasswords:true,canReadEmployees:true,canReadCompensation:true,canCreateAccounts:true};
+ /**
+  * Zapisuję zmiany scenariusza testowego.
+  * @param flags flagi sterujące działaniem
+  * @returns przygotowana wartość r
+  */
  async function save(flags){const before=row;const r=await owner.post(endpoint+'/'+row.id,{...all,...flags,expectedVersion:row.version});assert.equal(r.status,200,JSON.stringify(r.data));row=r.data;assert.ok(row.version>before.version);return r;}
  assert.equal((await admin.post(endpoint+'/'+row.id,{...all,expectedVersion:row.version})).status,403);
  const ownerId=(await owner.request('/auth/me')).data.id;assert.equal((await owner.post(endpoint+'/'+ownerId,{...all,expectedVersion:0})).status,404);
@@ -35,6 +62,11 @@ try{
  let me=(await admin.request('/auth/me')).data;assert.equal(me.canCreateEmployees,true);assert.equal(me.canManageEmployees,false);assert.equal(me.canManageCompensation,false);assert.equal(me.canResetPasswords,false);assert.equal(me.canCreateAccounts,true);assert.equal(me.canManageAccess,false);
  const created=await employee('Newhire','EMPLOYEE',admin);assert.equal(created.assignments[0].accessApproved,false);
  assert.equal((await admin.post('/employees/'+worker.employee.id+'/personal',{firstName:'Test',lastName:'Updated',email:null,hiredOn:'2026-10-01',leftOn:null,expectedVersion:worker.employee.version})).status,403);
+ /**
+  * Przygotowuję testową zmianę stawki godzinowej z aktualną wersją profilu.
+  * @param profile dane profilu pracownika
+  * @returns obiekt stawki brutto PLN z datą obowiązywania i expectedVersion
+  */
  const rate=profile=>({amount:55,currency:'PLN',rateBasis:'HOUR',amountBasis:'GROSS',effectiveFrom:'2026-10-01',validTo:null,expectedVersion:profile.employee.version});
  assert.equal((await admin.post('/employees/'+worker.employee.id+'/contracts/'+worker.contracts[0].id+'/rates',rate(worker))).status,403);
  assert.equal((await admin.post('/employees/'+worker.employee.id+'/account/reset-password',{})).status,403);

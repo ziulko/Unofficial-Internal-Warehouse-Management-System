@@ -19,9 +19,20 @@ import pl.uiwms.operations.*;
 
 @Configuration
 public class SecurityConfig {
+    /**
+     * Konfiguruję BCrypt do haszowania i weryfikacji haseł kont.
+     * @return konfiguracja BCrypt używana przez Spring Security
+     */
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
+    /**
+     * Konfiguruję sesję, CSRF, autoryzację endpointów oraz obsługę logowania i wylogowania.
+     * @param http konfigurator łańcucha zabezpieczeń Spring Security ({@code HttpSecurity})
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     * @param operations serwis kopii, aktualizacji i przerwy technicznej ({@code OperationsService})
+     * @return łańcuch zabezpieczeń żądań HTTP
+     */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CurrentAccess access, OperationsService operations) throws Exception {
         return http.authorizeHttpRequests(auth -> auth

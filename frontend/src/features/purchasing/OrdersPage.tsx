@@ -7,16 +7,46 @@ interface Context {warnings:ConfigurationWarning[];departments:{id:number;name:s
 interface Order {warehouseId:number|null;warehouse:string|null;id:number;number:string;department:string;category:string|null;requestedBy:string;status:string;totalAmount:number|null;currency:string;createdAt:string;version:string;canDecide:boolean|number}
 interface Detail {destinationWarehouse:{id:number;name:string}[];lines:{id:number;productId:number|null;productSnapshot:string|null;description:string;unit:string;quantity:number;received:number;unitPrice:number}[];decisions:{decision:string;comment:string|null;decidedAt:string;decidedBy:string}[]}
 const statusNames:Record<string,string>={SUBMITTED:'Do zatwierdzenia',APPROVED:'Zatwierdzone',REJECTED:'Odrzucone',DRAFT:'Szkic',ORDERED:'Zamówione',RECEIVED:'Odebrane',CANCELLED:'Anulowane'};
+/**
+ * Odczytuję migawkę wariantu z JSON i renderuję SKU, markę, przelicznik oraz atrybuty.
+ * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+ * @returns fragment JSX opisu zamówionego wariantu albo komunikat o niepoprawnym opisie
+ */
 function snapshotView(value:string){try{const p=JSON.parse(value) as {sku:string;brand?:string;purchaseUnit:string;baseUnit?:string;baseQuantityPerUnit:number;attributes?:{name:string;value:string}[]};return <div><p className="muted">SKU: {p.sku} · {p.brand||'Marka niepodana'} · 1 {p.purchaseUnit} = {p.baseQuantityPerUnit} {p.baseUnit||'jednostek podstawowych'}</p><dl className="inventory-attributes">{p.attributes?.map((a,i)=><div key={i}><dt>{displayText(a.name)}</dt><dd>{displayText(a.value)}</dd></div>)}</dl></div>;}catch{return <p className="muted">Nie udało się odczytać opisu wariantu.</p>;}}
+/**
+ * Buduję widok zamówień zakupowych i wiążę jego dane z obsługą dostępnych akcji.
+ * Nie przyjmuję argumentów.
+ * @returns elementy React składające się na opisany widok
+ */
 export function OrdersPage(){
  const [context,setContext]=useState<Context|null>(null),[orders,setOrders]=useState<Order[]>([]),[dept,setDept]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[pending,setPending]=useState(false),[creating,setCreating]=useState(false),[selected,setSelected]=useState<Order|null>(null),[detail,setDetail]=useState<Detail|null>(null);
  const [warehouseFilter,setWarehouseFilter]=useState('');
  const [purchaseCategory,setPurchaseCategory]=useState('');const [lines,setLines]=useState([{key:1,productId:''}]);
  useEffect(()=>{let active=true;Promise.all([api<Context>('/orders/context'),api<Order[]>('/orders')]).then(([c,o])=>{if(active){setContext(c);setOrders(o);setDept(String(c.departments[0]?.id||''));}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
  useEffect(()=>{let active=true;api<Order[]>('/orders'+(warehouseFilter?'?warehouseId='+warehouseFilter:'')).then(o=>{if(active)setOrders(o);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[warehouseFilter]);
+ /**
+  * Ponownie wczytuję dane zamówień zakupowych.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function reload(){setOrders(await api<Order[]>('/orders'+(warehouseFilter?'?warehouseId='+warehouseFilter:'')));setContext(await api<Context>('/orders/context'));}
+ /**
+  * Otwieram szczegóły zamówień zakupowych.
+  * @param order dane zamówienia
+  * @returns Promise zakończenia operacji
+  */
  async function open(order:Order){setSelected(order);setDetail(null);setError('');try{setDetail(await api<Detail>('/orders/'+order.id));}catch(e){setError(e instanceof Error?e.message:'Nie udało się pobrać zamówienia.');}}
+ /**
+  * Obsługuję zatwierdzenie formularza zamówień zakupowych.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const f=new FormData(event.currentTarget);setPending(true);setError('');setNotice('');try{await mutate('/orders',{departmentId:Number(dept),categoryId:Number(f.get('category')),warehouseId:f.get('warehouse')?Number(f.get('warehouse')):null,lines:lines.map(line=>({productId:line.productId?Number(line.productId):null,description:f.get('description-'+line.key),quantity:String(f.get('quantity-'+line.key)),unitId:Number(f.get('unit-'+line.key)),unitPrice:String(f.get('price-'+line.key))}))});setCreating(false);setLines([{key:1,productId:''}]);await reload();setNotice('Zamówienie wysłano do wskazanych osób zatwierdzających.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się złożyć zamówienia.');}finally{setPending(false);}}
+ /**
+  * Zapisuję decyzję dotyczącą oczekującej operacji z kontrolą aktualnego stanu.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function decide(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!selected)return;const f=new FormData(event.currentTarget);setPending(true);setError('');setNotice('');try{await mutate('/orders/'+selected.id+'/decision',{expectedVersion:selected.version,decision:f.get('decision'),comment:f.get('comment')||null});setSelected(null);setDetail(null);await reload();setNotice('Zapisano decyzję i jej autora.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać decyzji.');await reload();}finally{setPending(false);}}
  const department=context?.departments.find(d=>d.id===Number(dept));
  return <><p className="eyebrow">ZAKUPY I ZATWIERDZANIE</p><div className="section-heading"><h1>Zamówienia</h1>{!!context?.departments.some(d=>d.rules.length>0)&&!creating&&<button className="primary-button" onClick={()=>{setCreating(true);setSelected(null);setPurchaseCategory('');setLines([{key:1,productId:''}]);}}>+ Nowe zamówienie</button>}</div><p className="muted">Własne zamówienia, podgląd działu zgodny z uprawnieniami oraz sprawy przypisane do zatwierdzenia. Pokazujemy do 200 najnowszych dostępnych zamówień.</p>{error&&<p className="form-error" role="alert">{displayText(error)}</p>}{notice&&<p className="form-success" role="status">{displayText(notice)}</p>}

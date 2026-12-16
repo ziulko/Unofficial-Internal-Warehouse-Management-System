@@ -12,8 +12,26 @@ import pl.uiwms.identity.CurrentAccess;
 @RestController @RequestMapping("/api/v1/departments/{department}/members/{assignment}/access")
 public class DepartmentAccessController {
  private final JdbcTemplate jdbc;private final CurrentAccess access;private final DepartmentsService departments;private final AccessNotifications notices;
+ /**
+  * Przygotowuję obiekt DepartmentAccessController z przekazanych danych i zależności.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+  * @param departments działy objęte operacją ({@code DepartmentsService})
+  * @param notices serwis powiadomień ({@code AccessNotifications})
+  */
  public DepartmentAccessController(JdbcTemplate jdbc,CurrentAccess access,DepartmentsService departments,AccessNotifications notices){this.jdbc=jdbc;this.access=access;this.departments=departments;this.notices=notices;}
  public record Decision(boolean approved,@NotBlank @Pattern(regexp="[0-9a-fA-F]{16}") String expectedVersion){}
+ /**
+  * Zapisuję decyzję dotyczącą oczekującej operacji z kontrolą aktualnego stanu.
+  * Zapytania obejmują tabele: org.structure_state, hr.employee_departments, org.positions, org.position_permissions oraz powiązane dane.
+  * Zmiany wykonuję w transakcji.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param department dział objęty operacją ({@code long})
+  * @param assignment przypisanie pracownika lub narzędzia ({@code long})
+  * @param input dane operacji opisane przez typ Decision ({@code Decision})
+  * @return dane operacji zatwierdzania uprawnień stanowiska przeznaczone do odpowiedzi API
+  */
  @PostMapping @Transactional public Object decide(Authentication auth,@PathVariable long department,@PathVariable long assignment,@Valid @RequestBody Decision input){
   jdbc.queryForList("SELECT revision FROM org.structure_state WITH(HOLDLOCK) WHERE id=1");
   var detail=departments.detail(auth,department);if(!detail.department().canManagePositions())throw new ResponseStatusException(HttpStatus.FORBIDDEN);var actor=access.user(auth);

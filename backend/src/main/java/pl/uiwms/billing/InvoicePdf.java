@@ -15,7 +15,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class InvoicePdf {
  public static final int MAX=10*1024*1024;
  public record Validated(int pages,String sha256){}
+ /**
+  * Obsługuję niepoprawne dane żądania i przygotowuję informację o błędzie.
+  * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+  */
  private ResponseStatusException invalid(){return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Wybierz prawidłowy PDF (1–100 stron), bez hasła, skryptów i osadzonych plików.");}
+ /**
+  * Sprawdzam poprawność faktur PDF.
+  * @param filename nazwa pliku ({@code String})
+  * @param content zawartość dokumentu ({@code byte[]})
+  * @return wynik operacji w postaci Validated
+  */
  public Validated validate(String filename,byte[] content){
   if(content.length==0||content.length>MAX)throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,"Faktura PDF może mieć najwyżej 10 MB.");
   if(filename==null||!filename.toLowerCase(Locale.ROOT).endsWith(".pdf")||content.length<16||!new String(content,0,5,StandardCharsets.US_ASCII).equals("%PDF-")||!new String(content,Math.max(0,content.length-1024),Math.min(1024,content.length),StandardCharsets.ISO_8859_1).stripTrailing().endsWith("%%EOF"))throw invalid();
@@ -30,6 +40,13 @@ public class InvoicePdf {
    }
   }catch(IOException|NoSuchAlgorithmException|IllegalArgumentException ex){throw invalid();}
  }
+ /**
+  * Sprawdzam strukturę PDF, rozmiar i niedozwolone elementy dokumentu oraz obliczam metadane pliku.
+  * @param value wartość wejściowa do sprawdzenia lub przekształcenia ({@code COSBase})
+  * @param seen zbiór wcześniej odwiedzonych elementów ({@code Set<COSBase>})
+  * @param depth bieżący poziom zagnieżdżenia ({@code int})
+  * @return sprawdzone metadane PDF, w tym rozmiar i suma kontrolna
+  */
  private void inspect(COSBase value,Set<COSBase> seen,int depth){
   if(depth>200)throw invalid();
   if(value==null||!seen.add(value))return;if(seen.size()>100000)throw invalid();

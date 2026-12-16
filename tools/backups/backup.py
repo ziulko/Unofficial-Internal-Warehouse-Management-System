@@ -27,7 +27,14 @@ COMMAND_TIMEOUT_SECONDS = None
 
 @contextlib.contextmanager
 def command_timeout(seconds):
-    """Bound subprocesses in disposable labs; normal operator runs remain unchanged."""
+    """Ograniczam czas procesów w bloku with i przy wyjściu przywracam poprzedni limit; zwykłe kopie zachowują domyślny brak tego limitu.
+
+    Args:
+        seconds: limit czasu w sekundach.
+
+    Returns:
+        kontekst z czasowo ustawionym limitem poleceń.
+    """
     if seconds <= 0:
         raise ValueError('Command timeout must be positive')
     global COMMAND_TIMEOUT_SECONDS
@@ -40,6 +47,15 @@ def command_timeout(seconds):
 
 
 def _run_process(command, **kwargs):
+    """Uruchamiam proces z aktualnym limitem czasu; przy przekroczeniu ukrywam argumenty, wejście i częściowe wyjście.
+
+    Args:
+        command: polecenie procesu.
+        **kwargs: nazwane opcje wywołania.
+
+    Returns:
+        obiekt CompletedProcess z wynikiem procesu.
+    """
     try:
         return subprocess.run(command, timeout=COMMAND_TIMEOUT_SECONDS, **kwargs)
     except subprocess.TimeoutExpired:
@@ -48,6 +64,15 @@ def _run_process(command, **kwargs):
 
 
 def run(*args, data=None):
+    """Uruchamiam polecenie i przechwytuję jego wynik; nieudane zakończenie zamieniam na bezpieczny komunikat błędu.
+
+    Args:
+        data: dane wejściowe operacji.
+        *args: pozycyjne argumenty wywołania.
+
+    Returns:
+        bajty standardowego wyjścia procesu.
+    """
     result = _run_process(args, input=data, capture_output=True)
     if result.returncode:
         # Docker/SQL output may contain private configuration. Keep it off logs.
@@ -58,14 +83,40 @@ def run(*args, data=None):
 
 
 def docker(*args, data=None):
+    """Wywołuję Docker przez wspólną obsługę procesów, ograniczeń czasu i błędów.
+
+    Args:
+        data: dane wejściowe operacji.
+        *args: pozycyjne argumenty wywołania.
+
+    Returns:
+        bajty odpowiedzi polecenia Docker.
+    """
     return run('docker', *args, data=data)
 
 
 def inspect(name):
+    """Odczytuję metadane wskazanego obiektu Dockera i dekoduję odpowiedź JSON.
+
+    Args:
+        name: nazwa elementu.
+
+    Returns:
+        słownik metadanych pierwszego obiektu.
+    """
     return json.loads(docker('inspect', name))[0]
 
 
 def sql(container, statement):
+    """Wykonuję SQL we wskazanym kontenerze; hasło sa pobieram wewnątrz kontenera i nie przekazuję go w argumentach procesu.
+
+    Args:
+        container: nazwa kontenera SQL.
+        statement: polecenie SQL.
+
+    Returns:
+        tekst wyniku sqlcmd po usunięciu skrajnych białych znaków.
+    """
     command = ('export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec '
                '/opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -I -b -r 1 -l 3 -y 0 -w 65535 -s "|"')
     return docker('exec', '-i', container, 'sh', '-c', command,
@@ -73,21 +124,54 @@ def sql(container, statement):
 
 
 def identifier(value):
+    """Sprawdzam dozwolony format nazwy bazy lub identyfikatora SQL przed użyciem w poleceniu.
+
+    Args:
+        value: wartość wejściowa do sprawdzenia lub przekształcenia.
+
+    Returns:
+        zweryfikowana nazwa; przy błędnym formacie zgłaszam ValueError.
+    """
     if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,100}', value):
         raise ValueError('Invalid database identifier')
     return value
 
 
 def literal(value):
+    """Koduję tekst jako literał Unicode SQL, podwajając apostrofy.
+
+    Args:
+        value: wartość wejściowa do sprawdzenia lub przekształcenia.
+
+    Returns:
+        literał SQL gotowy do wstawienia do polecenia.
+    """
     return "N'" + value.replace("'", "''") + "'"
 
 
 def digest(path):
+    """Odczytuję plik strumieniowo i obliczam jego SHA-256.
+
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+
+    Returns:
+        szesnastkowa suma kontrolna pliku.
+    """
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def protect(path, directory=False):
+    """Ograniczam dostęp do pliku lub katalogu przez ACL Windows albo uprawnienia POSIX.
+
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+        directory: katalog operacji.
+
+    Returns:
+        brak wartości; zmieniam uprawnienia zasobu.
+    """
     if os.name == 'nt':
         user = run('whoami').decode().strip()
         rights = '(OI)(CI)F' if directory else 'F'
@@ -99,6 +183,13 @@ def protect(path, directory=False):
 
 @contextlib.contextmanager
 def workspace():
+    """Udostępniam prywatny katalog roboczy w bloku with i usuwam go po zakończeniu operacji.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        zarządzany kontekst z obiektem Path katalogu roboczego.
+    """
     parent = ROOT / '.local' / 'backup-work'
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as name:
@@ -108,6 +199,14 @@ def workspace():
 
 
 def key_bytes(path):
+    """Odczytuję i sprawdzam klucz szyfrowania kopii.
+
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+
+    Returns:
+        32 bajty klucza AES; niepoprawny klucz odrzucam.
+    """
     value = Path(path).read_bytes()
     if len(value) != 32:
         raise ValueError('Expected a 32-byte backup key')
@@ -116,6 +215,16 @@ def key_bytes(path):
 
 def encrypt(source, target, key):
     # NIST GCM limit per nonce: 2^39 - 256 bits. Never silently exceed it.
+    """Szyfruję pakiet strumieniowo przez AES-GCM, zapisując nagłówek i dane potrzebne do sprawdzenia autentyczności.
+
+    Args:
+        source: źródło danych.
+        target: miejsce docelowe lub wskazany zasób.
+        key: 32-bajtowy klucz AES-GCM.
+
+    Returns:
+        brak wartości; zapisuję zaszyfrowany plik docelowy.
+    """
     if source.stat().st_size > (1 << 36) - 32:
         raise ValueError('Compressed snapshot exceeds the 64 GiB GCM format limit')
     nonce = secrets.token_bytes(12)
@@ -131,6 +240,16 @@ def encrypt(source, target, key):
 
 
 def decrypt(source, target, key):
+    """Odszyfrowuję pakiet i sprawdzam jego format oraz tag autentyczności AES-GCM.
+
+    Args:
+        source: źródło danych.
+        target: miejsce docelowe lub wskazany zasób.
+        key: 32-bajtowy klucz AES-GCM.
+
+    Returns:
+        brak wartości; zapisuję odszyfrowany plik po wykonaniu operacji.
+    """
     size = source.stat().st_size
     if size < 36:
         raise ValueError('Truncated backup')
@@ -151,6 +270,14 @@ def decrypt(source, target, key):
 
 
 def safe_name(name):
+    """Sprawdzam ścieżkę wpisu archiwum, aby nie mogła wyjść poza katalog odtwarzania.
+
+    Args:
+        name: nazwa elementu.
+
+    Returns:
+        zweryfikowana względna nazwa wpisu.
+    """
     parts = name.split('/')
     if not name or '\\' in name or ':' in name or any(p in ('', '.', '..') for p in parts):
         raise ValueError('Unsafe archive path')
@@ -158,6 +285,15 @@ def safe_name(name):
 
 
 def unpack(archive, destination):
+    """Rozpakowuję zweryfikowane wpisy archiwum i porównuję je z manifestem, odrzucając niebezpieczne ścieżki i duplikaty.
+
+    Args:
+        archive: plik archiwum kopii.
+        destination: katalog docelowy.
+
+    Returns:
+        manifest kopii po sprawdzeniu plików.
+    """
     seen = set()
     with tarfile.open(archive, 'r:gz') as tar:
         for item in tar:
@@ -188,6 +324,15 @@ def unpack(archive, destination):
 
 def inventory(container, database):
     # Exact per-table row counts complement DBCC and the native byte-preserving backup.
+    """Odczytuję liczniki tabel bazy do porównania przed wykonaniem kopii i po odtworzeniu.
+
+    Args:
+        container: nazwa kontenera SQL.
+        database: nazwa bazy danych.
+
+    Returns:
+        zestaw liczników tabel.
+    """
     statement = f"""SET NOCOUNT ON; USE [{database}];
     DECLARE @q nvarchar(max) = N'';
     SELECT @q = @q + CASE WHEN @q = N'' THEN N'' ELSE N' UNION ALL ' END +
@@ -202,6 +347,14 @@ def inventory(container, database):
 def source_lock(args):
     # Atomic Docker name reservation also serializes operators on different hosts
     # using the same Docker daemon. An interrupted run leaves a visible lock.
+    """Rezerwuję blokadę pary kontener SQL i baza; przy wyjściu z bloku with zwalniam własną blokadę.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        kontekst chroniący źródło przed równoczesną operacją.
+    """
     identifier(args.database)
     key_bytes(args.key)
     lock_name = 'uiwms-backup-lock-' + hashlib.sha256((args.sql_container + '/' + args.database.lower()).encode()).hexdigest()[:20]
@@ -214,11 +367,27 @@ def source_lock(args):
 
 
 def create(args):
+    """Rezerwuję blokadę źródła i przygotowuję spójną kopię bazy, załączników oraz konfiguracji.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        metadane utworzonego archiwum.
+    """
     with source_lock(args):
         return create_locked(args)
 
 
 def create_locked(args):
+    """Przy zatrzymanym zapisie aplikacji tworzę kopię SQL i plików, zapisuję manifest, kompresuję pakiet i szyfruję go.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        identyfikator, ścieżka i metadane gotowej kopii.
+    """
     if not Path(args.config).is_file():
         raise ValueError('Private configuration file is missing')
     database = identifier(args.database)
@@ -329,6 +498,14 @@ def create_locked(args):
 
 
 def restore(args):
+    """Weryfikuję zaszyfrowany pakiet; dla odtworzenia uruchamiam izolowany SQL i porównuję bazę, odwołania oraz bajty plików.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        wynik weryfikacji lub testu odtworzenia z lokalizacją prywatnego raportu.
+    """
     with workspace() as work:
         packed = work / 'archive.tar.gz'
         decrypt(Path(args.archive), packed, key_bytes(args.key))
@@ -465,7 +642,16 @@ def restore(args):
 
 
 def prune(directory, keep, key):
-    """Delete only authenticated archives with matching successful restore receipts."""
+    """Usuwam najstarsze uwierzytelnione archiwa tylko wtedy, gdy mają zgodny raport udanego odtworzenia.
+
+    Args:
+        directory: katalog operacji.
+        keep: liczba zachowywanych kopii.
+        key: ścieżka pliku klucza do weryfikacji kopii.
+
+    Returns:
+        liczba usuniętych kopii.
+    """
     if keep < 2:
         raise ValueError('Retention must keep at least two verified snapshots')
     candidates = []
@@ -497,6 +683,14 @@ def prune(directory, keep, key):
 
 
 def cycle(args):
+    """Tworzę kopię, testuję jej odtworzenie i dopiero po sukcesie oznaczam ją jako sprawdzoną oraz stosuję retencję.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+
+    Returns:
+        status cyklu, identyfikator i ścieżka kopii oraz liczba usuniętych archiwów.
+    """
     created = create(args)
     validation = copy.copy(args)
     validation.command = 'restore'
@@ -513,6 +707,13 @@ def cycle(args):
 
 
 def main():
+    """Odczytuję argumenty konsoli i uruchamiam wskazaną operację kopii lub weryfikacji archiwum.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     key = sub.add_parser('keygen')

@@ -18,6 +18,11 @@ import pl.uiwms.identity.CurrentAccess;
 @RequestMapping("/api/v1/employees/bulk-position-transfers")
 public class BulkPositionTransfers {
     private final JdbcTemplate jdbc;private final CurrentAccess access;
+    /**
+     * Przygotowuję obiekt BulkPositionTransfers z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     */
     public BulkPositionTransfers(JdbcTemplate jdbc,CurrentAccess access){this.jdbc=jdbc;this.access=access;}
     public record Selected(@Positive long employeeId,@Positive long assignmentId,@NotBlank @Pattern(regexp="[0-9a-fA-F]{16}") String expectedVersion){}
     public record Input(@Positive long sourcePositionId,@Positive long targetPositionId,@NotNull LocalDate effectiveFrom,
@@ -27,12 +32,48 @@ public class BulkPositionTransfers {
     public record Person(long employeeId,long assignmentId,String employeeNumber,String name,LocalDate previousFrom,LocalDate previousTo,LocalDate targetTo,boolean correction){}
     public record Preview(String token,long sourcePositionId,String sourcePosition,long targetPositionId,String targetPosition,String department,LocalDate effectiveFrom,List<Person> employees){}
     private record Plan(Preview preview,List<Selected> selection){}
+    /**
+     * Wyznaczam bieżącą datę używaną przez moduł.
+     * @return wynik operacji w postaci LocalDate
+     */
     private LocalDate today(){return LocalDate.now(ZoneId.of("Europe/Warsaw"));}
+    /**
+     * Sprawdzam wymagany zakres zarządzania przed wykonaniem operacji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return profil sesji ze sprawdzonym zakresem dostępu
+     */
     private CurrentAccess.SessionUser manage(Authentication auth){var user=access.require(auth,true);access.require(auth,false);return user;}
+    /**
+     * Przygotowuję odpowiedź błędu niepoprawnych danych wejściowych.
+     * @param text tekst do przetworzenia ({@code String})
+     * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+     */
     private ResponseStatusException bad(String text){return new ResponseStatusException(HttpStatus.BAD_REQUEST,text);}
+    /**
+     * Przygotowuję błąd konfliktu stanu lub wersji rekordu.
+     * @param text tekst do przetworzenia ({@code String})
+     * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+     */
     private ResponseStatusException conflict(String text){return new ResponseStatusException(HttpStatus.CONFLICT,text);}
+    /**
+     * Normalizuję lub formatuję datę używaną w operacji.
+     * @param value wartość wejściowa do sprawdzenia lub przekształcenia ({@code Object})
+     * @return wynik operacji w postaci LocalDate
+     */
     private LocalDate date(Object value){return value==null?null:((java.sql.Date)value).toLocalDate();}
+    /**
+     * Sprawdzam lub przekształcam wersję rekordu używaną do kontroli równoczesnych zmian.
+     * @param row wiersz lub jego indeks ({@code Map<String, Object>})
+     * @return tekst ustalony przez metodę dla zbiorowego przenoszenia pracowników
+     */
     private String version(Map<String,Object> row){return HexFormat.of().formatHex((byte[])row.get("version"));}
+    /**
+     * Przygotowuję opcje zbiorowego przenoszenia pracowników.
+     * Zapytania obejmują tabele: org.positions, org.departments, hr.employee_departments, hr.employees oraz powiązane dane.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return dane operacji zbiorowego przenoszenia pracowników przeznaczone do odpowiedzi API
+     */
     @GetMapping("/options") public Map<String,Object> options(Authentication auth){manage(auth);return Map.of(
         "sources",jdbc.queryForList("""
           SELECT p.id,p.department_id AS departmentId,p.name,d.name AS department,COUNT(DISTINCT e.id) AS employees
@@ -44,7 +85,19 @@ public class BulkPositionTransfers {
           GROUP BY p.id,p.department_id,p.name,d.name ORDER BY d.name,p.name
           """,today(),today(),today(),today()),
         "targets",jdbc.queryForList("SELECT p.id,p.department_id AS departmentId,p.name FROM org.positions p JOIN org.departments d ON d.id=p.department_id WHERE p.is_active=1 AND p.accepts_new_assignments=1 AND d.is_active=1 ORDER BY d.name,p.name"));}
+    /**
+     * Przygotowuję stanowisko dla zbiorowego przenoszenia pracowników.
+     * Zapytania obejmują tabele: org.positions, org.departments.
+     * @param id identyfikator zasobu objętego operacją zbiorowego przenoszenia pracowników ({@code long})
+     * @param locked zablokowany stan zasobu ({@code boolean})
+     * @return dane operacji zbiorowego przenoszenia pracowników przeznaczone do odpowiedzi API
+     */
     private Map<String,Object> position(long id,boolean locked){var rows=jdbc.queryForList("SELECT p.*,d.name AS department,d.is_active AS department_active FROM org.positions p "+(locked?"WITH(HOLDLOCK) ":"")+"JOIN org.departments d "+(locked?"WITH(HOLDLOCK) ":"")+"ON d.id=p.department_id WHERE p.id=?",id);if(rows.isEmpty())throw bad("Nie znaleziono stanowiska.");return rows.getFirst();}
+    /**
+     * Sprawdzam, czy źródłowe przypisanie nadal spełnia warunki przeniesienia.
+     * @param source źródło danych ({@code Map<String, Object>})
+     * Nie zwracam wartości.
+     */
     private void sourceValid(Map<String,Object> source){if(Boolean.TRUE.equals(source.get("is_active")))throw bad("Wybierz stanowisko dezaktywowane. Stanowisko tylko wycofane nie jest źródłem tej operacji.");if(!Boolean.TRUE.equals(source.get("department_active")))throw bad("Dział źródłowy jest nieaktywny. Zmianę działu wykonaj w indywidualnym profilu.");}
     private static final String CANDIDATES="""
         WITH candidates AS(
@@ -55,6 +108,14 @@ public class BulkPositionTransfers {
           AND EXISTS(SELECT 1 FROM hr.employment_periods ep WHERE ep.employee_id=e.id AND ep.valid_from<=? AND(ep.valid_to IS NULL OR ep.valid_to>=?))
         )
         """;
+    /**
+     * Odczytuję kandydatów do operacji zbiorowego przenoszenia pracowników.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param sourcePositionId identyfikator stanowiska, z którego przenoszę pracowników ({@code long})
+     * @param page numer strony wyników ({@code int})
+     * @param q tekst wyszukiwania ({@code String})
+     * @return wynik operacji w postaci CandidatePage
+     */
     @GetMapping("/candidates") public CandidatePage candidates(Authentication auth,@RequestParam long sourcePositionId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="") String q){
         manage(auth);sourceValid(position(sourcePositionId,false));if(page<0||page>1000000||q.length()>300)throw bad("Nieprawidłowe wyszukiwanie lub numer strony.");
         var tokens=q.strip().isEmpty()?new String[0]:q.strip().split("\\s+");if(tokens.length>12)throw bad("Wpisz najwyżej 12 słów.");
@@ -63,6 +124,14 @@ public class BulkPositionTransfers {
         long total=jdbc.queryForObject(CANDIDATES+" SELECT COUNT_BIG(*) FROM candidates"+where,Long.class,args.toArray());args.add(page*10);
         var items=jdbc.query(CANDIDATES+" SELECT * FROM candidates"+where+" ORDER BY last_name,first_name,employee_id OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY",(rs,n)->new Candidate(rs.getLong("employee_id"),rs.getLong("assignment_id"),rs.getString("employee_number"),rs.getString("first_name")+" "+rs.getString("last_name"),HexFormat.of().formatHex(rs.getBytes("version")),rs.getDate("valid_from").toLocalDate(),rs.getDate("valid_to")==null?null:rs.getDate("valid_to").toLocalDate(),rs.getInt("assignment_count")==1),args.toArray());return new CandidatePage(items,total,page,10);
     }
+    /**
+     * Wyznaczam plan zbiorowego przenoszenia pracowników.
+     * Zapytania obejmują tabele: hr.employees, hr.employee_departments, hr.employment_periods.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param input dane operacji opisane przez typ Input ({@code Input})
+     * @param locked zablokowany stan zasobu ({@code boolean})
+     * @return wynik operacji w postaci Plan
+     */
     private Plan plan(Authentication auth,Input input,boolean locked){var actor=manage(auth);if(input.sourcePositionId()==input.targetPositionId())throw bad("Wybierz inne stanowisko docelowe.");
         // Both source and destination remain stable until the transaction finishes.
         var positions=new HashMap<Long,Map<String,Object>>();for(long id:java.util.stream.LongStream.of(input.sourcePositionId(),input.targetPositionId()).sorted().toArray())positions.put(id,position(id,locked));
@@ -86,7 +155,22 @@ public class BulkPositionTransfers {
         String token;try{token=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(snapshot.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}
         return new Plan(new Preview(token,input.sourcePositionId(),(String)source.get("name"),input.targetPositionId(),(String)target.get("name"),(String)source.get("department"),input.effectiveFrom(),people),selected);
     }
+    /**
+     * Przygotowuję podgląd zbiorowego przenoszenia pracowników.
+     * Zmiany wykonuję w transakcji.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param input dane operacji opisane przez typ Input ({@code Input})
+     * @return wynik operacji w postaci Preview
+     */
     @PostMapping("/preview") @Transactional(readOnly=true) public Preview preview(Authentication auth,@Valid @RequestBody Input input){return plan(auth,input,false).preview();}
+    /**
+     * Zatwierdzam przygotowane zmiany zbiorowego przenoszenia pracowników.
+     * Zapytania obejmują tabele: hr.employee_departments, hr.employees.
+     * Zmiany wykonuję w transakcji.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param input dane operacji opisane przez typ Input ({@code Input})
+     * @return dane operacji zbiorowego przenoszenia pracowników przeznaczone do odpowiedzi API
+     */
     @PostMapping @Transactional public Map<String,Object> commit(Authentication auth,@Valid @RequestBody Input input){var plan=plan(auth,input,true);if(input.previewToken()==null||!plan.preview().token().equals(input.previewToken()))throw conflict("Podsumowanie jest nieaktualne. Sprawdź listę i ponownie przygotuj podgląd. Nie przeniesiono żadnej osoby.");
         long actor=manage(auth).id();var event=UUID.randomUUID();
         for(var person:plan.preview().employees()){
@@ -104,5 +188,16 @@ public class BulkPositionTransfers {
         }
         return Map.of("batchId",event.toString(),"transferred",plan.preview().employees().size(),"effectiveFrom",input.effectiveFrom());
     }
+    /**
+     * Odczytuję historię zbiorowego przenoszenia pracowników.
+     * @param event zdarzenie aplikacji lub interfejsu ({@code UUID})
+     * @param employee pracownik objęty operacją ({@code long})
+     * @param actor autor operacji ({@code long})
+     * @param field nazwa sprawdzanego pola ({@code String})
+     * @param oldValue poprzednia wartość ({@code String})
+     * @param newValue nowa wartość ({@code String})
+     * @param date data używana przez operację ({@code LocalDate})
+     * Nie zwracam wartości.
+     */
     private void history(UUID event,long employee,long actor,String field,String oldValue,String newValue,LocalDate date){jdbc.update("INSERT hr.employee_changes(event_id,employee_id,actor_user_id,action,field_name,old_value,new_value,is_compensation,effective_on) VALUES (?,?,?,'position.bulk-transfer',?,?,?,0,?)",event.toString(),employee,actor,field,oldValue,newValue,date);}
 }

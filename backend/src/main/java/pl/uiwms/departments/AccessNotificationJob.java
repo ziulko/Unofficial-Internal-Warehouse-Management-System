@@ -6,7 +6,17 @@ import org.slf4j.LoggerFactory;
 @Component
 public class AccessNotificationJob {
  private final JdbcTemplate jdbc;private final AccessNotifications notices;
+ /**
+  * Przygotowuję obiekt AccessNotificationJob z przekazanych danych i zależności.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param notices serwis powiadomień ({@code AccessNotifications})
+  */
  public AccessNotificationJob(JdbcTemplate jdbc,AccessNotifications notices){this.jdbc=jdbc;this.notices=notices;}
+ /**
+  * Dostarczam oczekujące powiadomienie właściwemu odbiorcy.
+  * Zapytania obejmują tabele: hr.employee_departments, iam.users, iam.user_roles, iam.roles oraz powiązane dane.
+  * Nie zwracam wartości.
+  */
  @Scheduled(fixedDelayString="${app.department.access-notice-delay-ms:15000}",initialDelayString="${app.department.access-notice-initial-ms:5000}")
  public void deliver(){
   // Reconcile missing recipients too: a newly appointed head receives existing pending requests.

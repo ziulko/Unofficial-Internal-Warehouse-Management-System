@@ -7,7 +7,17 @@ interface Target {id:number;departmentId:number;name:string}
 interface Candidate {employeeId:number;assignmentId:number;employeeNumber:string;name:string;version:string;validFrom:string;validTo:string|null;eligible:boolean}
 interface CandidatePage {items:Candidate[];total:number;page:number;pageSize:number}
 interface Preview {token:string;sourcePosition:string;targetPosition:string;department:string;effectiveFrom:string;employees:{employeeId:number;assignmentId:number;employeeNumber:string;name:string;previousFrom:string;previousTo:string|null;targetTo:string|null;correction:boolean}[]}
+/**
+ * Wyznaczam bieżący dzień w strefie Europe/Warsaw.
+ * Nie przyjmuję argumentów.
+ * @returns dzisiejsza data YYYY-MM-DD
+ */
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());
+/**
+ * Buduję widok zbiorowego przenoszenia pracowników i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola onCancel, onSaved.
+ * @returns elementy React składające się na opisany widok
+ */
 export function BulkPositionTransfer({onCancel,onSaved}:{onCancel:()=>void;onSaved:(message:string)=>void}){
  const [options,setOptions]=useState<{sources:Source[];targets:Target[]}|null>(null),[source,setSource]=useState(''),[target,setTarget]=useState(''),[effective,setEffective]=useState(today()),[data,setData]=useState<CandidatePage|null>(null),[selected,setSelected]=useState<Map<number,Candidate>>(new Map()),[page,setPage]=useState(0),[query,setQuery]=useState(''),[search,setSearch]=useState(''),[revision,setRevision]=useState(0),[preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[pending,setPending]=useState(false);
  const previewPanel=useRef<HTMLElement>(null);
@@ -16,9 +26,30 @@ export function BulkPositionTransfer({onCancel,onSaved}:{onCancel:()=>void;onSav
  useEffect(()=>{if(!source)return;let active=true;setLoading(true);api<CandidatePage>(`/employees/bulk-position-transfers/candidates?sourcePositionId=${source}&page=${page}&q=${encodeURIComponent(query)}`).then(d=>{if(active)setData(d);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[source,page,query,revision]);
  useEffect(()=>{if(preview)previewPanel.current?.focus();},[preview]);
  const sourceRow=options?.sources.find(s=>s.id===Number(source));const targets=options?.targets.filter(t=>t.departmentId===sourceRow?.departmentId)||[];
+ /**
+  * Wybieram wpis i wczytuję dane potrzebne do jego obsługi.
+  * @param row wiersz lub jego indeks
+  * @param checked stan zaznaczenia pola
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function choose(row:Candidate,checked:boolean){setPreview(null);setError('');setSelected(current=>{const next=new Map(current);if(checked){if(next.size>=100){setError('Jedna operacja może obejmować najwyżej 100 osób.');return current;}next.set(row.employeeId,row);}else next.delete(row.employeeId);return next;});}
+ /**
+  * Przygotowuję treść żądania zbiorowego przenoszenia pracowników.
+  * Nie przyjmuję argumentów.
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  function body(){return {sourcePositionId:Number(source),targetPositionId:Number(target),effectiveFrom:effective,employees:[...selected.values()].map(e=>({employeeId:e.employeeId,assignmentId:e.assignmentId,expectedVersion:e.version}))};}
+ /**
+  * Przygotowuję dane do sprawdzenia zbiorowego przenoszenia pracowników.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function review(event:FormEvent){event.preventDefault();setError('');setPending(true);try{setPreview(await mutate<Preview>('/employees/bulk-position-transfers/preview',body()));}catch(e){setError(e instanceof Error?e.message:'Nie udało się przygotować podsumowania.');if(e instanceof ApiError&&e.status===409){setSelected(new Map());setRevision(r=>r+1);}}finally{setPending(false);}}
+ /**
+  * Zapisuję zmiany zbiorowego przenoszenia pracowników.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function save(){if(!preview)return;setPending(true);setError('');try{const result=await mutate<{batchId:string;transferred:number;effectiveFrom:string}>('/employees/bulk-position-transfers',{...body(),previewToken:preview.token});onSaved(`Zapisano zbiorowe przeniesienie: ${result.transferred} osób, obowiązuje od ${date(result.effectiveFrom)}. Numer operacji: ${result.batchId}.`+(result.effectiveFrom>today()?' Do tej daty obecne przypisania i żółte oznaczenia pozostają.':''));}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać.');setPreview(null);if(e instanceof ApiError&&e.status===409){setSelected(new Map());setRevision(r=>r+1);}}finally{setPending(false);}}
  return <section className="panel bulk-transfer"><div className="section-heading"><h2>Zbiorowe przeniesienie ze stanowiska dezaktywowanego</h2><button type="button" className="secondary-button" disabled={pending} onClick={onCancel}>Wróć do pracowników</button></div><p className="muted">Wybierz osoby z jednego stanowiska źródłowego i aktywne stanowisko w tym samym dziale. Umowy i wynagrodzenia pozostają bez zmian. Maksymalnie 100 osób w jednej operacji.</p>{error&&<p className="form-error" role="alert">{displayText(error)}</p>}{!options?<p>Ładowanie stanowisk…</p>:options.sources.length===0?<p className="empty-state">Brak aktualnie zatrudnionych osób przypisanych do dezaktywowanych stanowisk w aktywnych działach.</p>:<form onSubmit={review}><fieldset disabled={pending}><div className="form-grid"><label>Stanowisko źródłowe<select value={source} onChange={e=>{setSource(e.target.value);setTarget('');setPage(0);setSearch('');setQuery('');setSelected(new Map());setPreview(null);setData(null);setError('');}}>{options.sources.map(s=><option key={s.id} value={s.id}>{displayText(s.department)} / {displayText(s.name)} · liczba osób: {s.employees}</option>)}</select></label><label>Docelowe stanowisko *<select required value={target} onChange={e=>{setTarget(e.target.value);setPreview(null);}}><option value="">Wybierz aktywne stanowisko</option>{targets.map(t=><option key={t.id} value={t.id}>{displayText(t.name)}</option>)}</select></label><label>Obowiązuje od *<input type="date" required value={effective} onChange={e=>{setEffective(e.target.value);setPreview(null);}}/></label><p className="muted">Przeniesienie musi mieścić się w obecnym przypisaniu i okresie zatrudnienia każdej osoby. Dotychczasowe stanowisko zakończy się dzień wcześniej; ta sama data początku oznacza korektę zachowaną w historii.</p></div>{targets.length===0&&<p className="warning-banner">Brak aktywnego stanowiska docelowego w tym dziale. Najpierw dodaj lub przywróć stanowisko w zakładce Mój dział.</p>}
  <label className="role-label">Szukaj osoby do przeniesienia<input type="search" value={search} maxLength={300} onChange={e=>setSearch(e.target.value)} placeholder="Imię, nazwisko, ID, numer lub e-mail"/></label><div className="section-heading"><p>Wybrano: <strong>{selected.size} / 100</strong> · Wybór pozostaje po zmianie strony.</p><div className="position-actions"><button type="button" className="secondary-button" disabled={loading||!data?.items.some(e=>e.eligible)||selected.size>=100} onClick={()=>{setPreview(null);setSelected(current=>{const next=new Map(current);for(const row of data?.items||[])if(row.eligible&&next.size<100)next.set(row.employeeId,row);return next;});}}>Zaznacz stronę</button><button type="button" className="secondary-button" disabled={!selected.size} onClick={()=>{setSelected(new Map());setPreview(null);}}>Wyczyść wybór</button></div></div>

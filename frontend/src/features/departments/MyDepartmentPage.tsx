@@ -13,6 +13,11 @@ interface Impact {version:string;token:string;employees:{employeeId:number;name:
 type LifecycleAction='retire'|'deactivate'|'restore';
 interface Member {employeeId:number;name:string;position:string|null;primary:boolean;assignmentId:number;positionId:number|null;accessApproved:boolean;accessSource:string;accessVersion:string;approvedBy:string|null;approvedAt:string|null}
 interface Detail {warnings:ConfigurationWarning[]; permissionOptions:PermissionOption[]; department: Department; positions: Position[]; members: Member[] }
+/**
+ * Buduję widok działu i stanowisk i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola onOpenGroups, initialTarget.
+ * @returns elementy React składające się na opisany widok
+ */
 export function MyDepartmentPage({onOpenGroups,initialTarget}:{onOpenGroups:(departmentId:number)=>void;initialTarget?:{departmentId:number;assignmentId:number;requestKey:number}}) {
   const highlighted=useRef<HTMLElement>(null);
   const [focusedAssignment,setFocusedAssignment]=useState<number>();
@@ -34,12 +39,44 @@ export function MyDepartmentPage({onOpenGroups,initialTarget}:{onOpenGroups:(dep
   const filtered=(detail?.positions||[]).filter(p=>search.toLocaleLowerCase('pl').trim().split(/\s+/).every(word=>[p.name,p.description,p.duties].filter(Boolean).join(' ').toLocaleLowerCase('pl').includes(word)));
   const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/10)-1));
   useEffect(()=>{setPage(0);setSearch('');setMemberSearch('');setPermissionPosition('');setSection('information');},[selected]);
+  /**
+   * Zapisuję zmiany działu i stanowisk.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @returns Promise zakończenia operacji
+   */
   async function save(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!detail?.department.canManagePositions)return;const data=new FormData(event.currentTarget);setPending(true);setError('');setNotice('');try{setDetail(await mutate<Detail>(`/departments/${selected}/positions${editing?`/${editing.id}`:''}`,{name:String(data.get('name')).trim(),description:String(data.get('description')||'').trim()||null,active:editing?.active??true,acceptsNewAssignments:editing?.acceptsNewAssignments??true,duties:String(data.get('duties')||'').trim()||null,allowedPermissions:detail!.permissionOptions.filter(p=>data.has('permission-'+p.code)).map(p=>p.code),deniedPermissions:detail!.permissionOptions.filter(p=>p.inPool&&!data.has('permission-'+p.code)).map(p=>p.code),expectedVersion:editing?.version}));setEditing(null);setCreating(false);setNotice('Zapisano stanowisko.');}catch(err){setError(err instanceof Error?err.message:'Nie udało się zapisać stanowiska.');}finally{setPending(false);}}
+  /**
+   * Przygotowuję podsumowanie zmiany przed zatwierdzeniem.
+   * @param position dane stanowiska
+   * @param action rodzaj akcji do wykonania
+   * @returns Promise zakończenia operacji
+   */
   async function reviewChange(position:Position,action:LifecycleAction){if(!detail?.department.canManagePositions)return;setPending(true);setError('');setNotice('');setReview(null);try{const impact=await api<Impact>(`/departments/${selected}/positions/${position.id}/impact`);if(impact.version!==position.version){setDetail(await api<Detail>(`/departments/${selected}`));throw new Error('Stanowisko zostało zmienione. Sprawdź aktualne dane i wybierz zmianę statusu ponownie.');}setReview({position,action,impact});setEditing(null);setCreating(false);}catch(e){setError(e instanceof Error?e.message:'Nie udało się sprawdzić przypisań.');}finally{setPending(false);}}
+  /**
+   * Stosuję zmianę stanu stanowiska i odświeżam dane działu.
+   * Nie przyjmuję argumentów.
+   * @returns Promise zakończenia operacji
+   */
   async function applyLifecycle(){if(!review||!detail?.department.canManagePositions)return;setPending(true);setError('');try{const {position,action,impact}=review;setDetail(await mutate<Detail>(`/departments/${selected}/positions/${position.id}`,{name:position.name,description:position.description,duties:position.duties,active:action!=='deactivate',acceptsNewAssignments:action==='restore',allowedPermissions:position.allowedPermissions,expectedVersion:impact.version,impactToken:impact.token}));setReview(null);setNotice(action==='retire'?'Wycofano stanowisko z nowych przypisań. Dotychczasowe uprawnienia pozostają.':action==='deactivate'?'Dezaktywowano stanowisko. Jego nadania uprawnień przestały działać; przypisania i historia pozostają.':'Przywrócono stanowisko do nowych przypisań.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się zmienić statusu.');setReview(null);try{setDetail(await api<Detail>(`/departments/${selected}`));}catch{/* Keep the original action error. */}}finally{setPending(false);}}
+  /**
+   * Usuwam wskazany wpis działu i stanowisk.
+   * @param position dane stanowiska
+   * @returns Promise zakończenia operacji
+   */
   async function remove(position:Position){if(!detail?.department.canManagePositions)return;setPending(true);setError('');try{setDetail(await mutate<Detail>(`/departments/${selected}/positions/${position.id}/delete`,{expectedVersion:position.version}));setNotice('Usunięto nieużywane stanowisko.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się usunąć stanowiska.');}finally{setPending(false);}}
 
+  /**
+   * Zapisuję decyzję o prawach stanowiska przypisanego pracownikowi.
+   * @param member dane uczestnika lub przypisania
+   * @param approved decyzja zatwierdzająca lub odrzucająca
+   * @returns Promise zakończenia operacji
+   */
   async function approveMember(member:Member,approved:boolean){setPending(true);setError('');setNotice('');try{setDetail(await mutate<Detail>(`/departments/${selected}/members/${member.assignmentId}/access`,{approved,expectedVersion:member.accessVersion}));setNotice(approved?'Zatwierdzono prawa stanowiska pracownika.':'Cofnięto zgodę na prawa stanowiska. Inne źródła dostępu są sprawdzane osobno.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać decyzji.');try{setDetail(await api<Detail>(`/departments/${selected}`));}catch{/* Preserve decision error. */}}finally{setPending(false);}}
+  /**
+   * Wczytuję wpis do edycji działu i stanowisk.
+   * @param position dane stanowiska
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
   function beginEdit(position?:Position){if(!detail?.department.canManagePositions)return;setSection('positions');setEditing(position||null);setCreating(!position);setReview(null);setError('');setNotice('');}
   const people=detail?[...new Set(detail.members.map(m=>m.employeeId))].length:0;
   const activePositions=detail?.positions.filter(p=>p.active)||[];

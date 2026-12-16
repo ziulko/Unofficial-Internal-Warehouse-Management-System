@@ -24,15 +24,62 @@ const sectionIcons: Record<string, string> = { Pulpit: 'grid', Organizacja:'user
 
 const navigationGroups=[{title:'Przestrzeń robocza',items:['Pulpit','Mój dział','Organizacja']},{title:'Codzienna praca',items:['Magazyn','Zamówienia','Komunikacja','Kalendarz','Faktury']},{title:'Zarządzanie',items:['Pracownicy','Administracja']}] as const;
 
+/**
+ * Buduję widok głównej nawigacji i sesji aplikacji i wiążę jego dane z obsługą dostępnych akcji.
+ * Nie przyjmuję argumentów.
+ * @returns elementy React składające się na opisany widok
+ */
 export function App() {
   const [departmentTarget,setDepartmentTarget]=useState<{departmentId:number;assignmentId:number;requestKey:number}>();
-  useEffect(()=>{const open=(e:Event)=>{setDepartmentTarget({...((e as CustomEvent<{departmentId:number;assignmentId:number;requestKey:number}>).detail),requestKey:Date.now()});setSection('Mój dział');};window.addEventListener('open-department-member',open);return()=>window.removeEventListener('open-department-member',open);},[]);
+  useEffect(()=>{
+  /**
+   * Otwieram szczegóły głównej nawigacji i sesji aplikacji.
+   * @param e zdarzenie interfejsu
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const open=(e:Event)=>{setDepartmentTarget({...((e as CustomEvent<{departmentId:number;assignmentId:number;requestKey:number}>).detail),requestKey:Date.now()});setSection('Mój dział');};window.addEventListener('open-department-member',open);return()=>window.removeEventListener('open-department-member',open);},[]);
   const [chatChannel,setChatChannel]=useState<number>();
   const [calendarEvent,setCalendarEvent]=useState<number>();
   const [profileSection,setProfileSection]=useState<'dashboard'|'tools'>();
-  useEffect(()=>{const settings=()=>{setProfileSection('dashboard');setSection('Mój profil');};const tools=()=>{setProfileSection('tools');setSection('Mój profil');};window.addEventListener('open-profile-settings',settings);window.addEventListener('open-own-tools',tools);return()=>{window.removeEventListener('open-profile-settings',settings);window.removeEventListener('open-own-tools',tools);};},[]);
-  useEffect(()=>{const navigate=(e:Event)=>{const next=(e as CustomEvent<string>).detail;if(sections.includes(next as typeof sections[number])){if(next==='Komunikacja')setChatChannel(undefined);if(next==='Kalendarz')setCalendarEvent(undefined);setSection(next as Section);}};const event=(e:Event)=>{setCalendarEvent((e as CustomEvent<number>).detail);setSection('Kalendarz');};window.addEventListener('dashboard-navigate',navigate);window.addEventListener('open-calendar-event',event);return()=>{window.removeEventListener('dashboard-navigate',navigate);window.removeEventListener('open-calendar-event',event);};},[]);
-  useEffect(()=>{const profile=()=>{setProfileSection(undefined);setSection('Mój profil');};const chat=(e:Event)=>{setChatChannel((e as CustomEvent<number>).detail);setSection('Komunikacja');};window.addEventListener('open-own-profile',profile);window.addEventListener('open-chat-channel',chat);return()=>{window.removeEventListener('open-own-profile',profile);window.removeEventListener('open-chat-channel',chat);};},[]);
+  useEffect(()=>{
+  /**
+   * Odczytuję lub zapisuję ustawienia głównej nawigacji i sesji aplikacji.
+   * Nie przyjmuję argumentów.
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const settings=()=>{setProfileSection('dashboard');setSection('Mój profil');};
+  /**
+   * Otwieram sekcję narzędzi pracownika w interfejsie.
+   * Nie przyjmuję argumentów.
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const tools=()=>{setProfileSection('tools');setSection('Mój profil');};window.addEventListener('open-profile-settings',settings);window.addEventListener('open-own-tools',tools);return()=>{window.removeEventListener('open-profile-settings',settings);window.removeEventListener('open-own-tools',tools);};},[]);
+  useEffect(()=>{
+  /**
+   * Przekazuję do aplikacji żądanie otwarcia wybranej zakładki.
+   * @param e zdarzenie interfejsu
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const navigate=(e:Event)=>{const next=(e as CustomEvent<string>).detail;if(sections.includes(next as typeof sections[number])){if(next==='Komunikacja')setChatChannel(undefined);if(next==='Kalendarz')setCalendarEvent(undefined);setSection(next as Section);}};
+  /**
+   * Przygotowuję zdarzenie lub obsługuję wskazanie wydarzenia.
+   * @param e zdarzenie interfejsu
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const event=(e:Event)=>{setCalendarEvent((e as CustomEvent<number>).detail);setSection('Kalendarz');};window.addEventListener('dashboard-navigate',navigate);window.addEventListener('open-calendar-event',event);return()=>{window.removeEventListener('dashboard-navigate',navigate);window.removeEventListener('open-calendar-event',event);};},[]);
+  useEffect(()=>{
+  /**
+   * Odczytuję profil w zakresie głównej nawigacji i sesji aplikacji.
+   * Nie przyjmuję argumentów.
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const profile=()=>{setProfileSection(undefined);setSection('Mój profil');};
+  /**
+   * Otwieram komunikator i wskazaną rozmowę.
+   * @param e zdarzenie interfejsu
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
+  const chat=(e:Event)=>{setChatChannel((e as CustomEvent<number>).detail);setSection('Komunikacja');};window.addEventListener('open-own-profile',profile);window.addEventListener('open-chat-channel',chat);return()=>{window.removeEventListener('open-own-profile',profile);window.removeEventListener('open-chat-channel',chat);};},[]);
   const [section, setSection] = useState<Section>('Pulpit');
   const [organizationDepartment,setOrganizationDepartment]=useState<number>();
   const [apiStatus, setApiStatus] = useState('Sprawdzanie API…');
@@ -49,16 +96,41 @@ export function App() {
     api<SessionUser>('/auth/me').then(value => { if (active) setUser(value); }).catch(error => {
       if (active && !(error instanceof ApiError && error.status === 401)) setSessionError('Nie udało się sprawdzić sesji. Możesz spróbować zalogować się ponownie.');
     }).finally(() => { if (active) setChecking(false); });
+    /**
+     * Usuwam lokalny stan wygasłej sesji i kieruję użytkownika do logowania.
+     * Nie przyjmuję argumentów.
+     * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+     */
     const expire = () => { setUser(null); setDepartmentTarget(undefined); setChatChannel(undefined); setCalendarEvent(undefined); setSection('Pulpit'); };
     const sessionPoll=setInterval(()=>{if(!sessionActive.current)return;api<SessionUser>('/auth/me').then(value=>{if(active)setUser(value);}).catch(()=>{});},15000);
+    /**
+     * Oznaczam zalogowane konto jako wymagające zmiany hasła, zachowując pozostały stan sesji.
+     * Nie przyjmuję argumentów.
+     * @returns Nie zwracam wartości; aktualizuję stan React.
+     */
     const forceChange = () => setUser(current => current ? { ...current, mustChangePassword: true } : null);
     window.addEventListener('session-expired', expire);
     window.addEventListener('password-change-required', forceChange);
+    /**
+     * Zamykam rozwijany panel po kliknięciu poza jego obszarem.
+     * @param event zdarzenie aplikacji lub interfejsu
+     * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+     */
     const outside = (event: MouseEvent) => { if (event.target instanceof Node && userMenu.current && !userMenu.current.contains(event.target)) userMenu.current.open = false; };
+    /**
+     * Ponownie wczytuję strukturę organizacyjną po zmianie.
+     * Nie przyjmuję argumentów.
+     * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+     */
     const refreshOrganization=()=>{api<SessionUser>('/auth/me').then(value=>setUser(value)).catch(()=>{});};window.addEventListener('organization-updated',refreshOrganization);
     document.addEventListener('mousedown', outside);
     return () => { active = false; clearInterval(sessionPoll); window.removeEventListener('session-expired', expire); window.removeEventListener('password-change-required', forceChange); document.removeEventListener('mousedown', outside);window.removeEventListener('organization-updated',refreshOrganization); };
   }, []);
+  /**
+   * Kończę sesję bieżącego użytkownika.
+   * Nie przyjmuję argumentów.
+   * @returns Promise zakończenia operacji
+   */
   async function logout() {
     setLoggingOut(true); setSessionError('');
     try { await mutate<void>('/auth/logout'); setUser(null); setDepartmentTarget(undefined); setChatChannel(undefined); setCalendarEvent(undefined); setSection('Pulpit'); }
@@ -76,7 +148,17 @@ export function App() {
   if (!user) return <>{notice && <p role="status" className="form-success">{displayText(notice)}</p>}{sessionError && <p role="alert" className="form-error">{sessionError}</p>}<LoginPage onLogin={value => { setUser(value); setSessionError(''); setNotice(''); }} /></>;
   const userLabel=user.role==='ADMIN'&&user.organizationLevel==='EMPLOYEE'?'Administrator systemu':(organizationLabels[user.organizationLevel]||'Pracownik')+(user.role==='ADMIN'?' · Administrator systemu':'');
   const visibleSections = sections.filter(name => name === 'Pracownicy' ? user.canViewEmployees : name === 'Administracja' ? ['ADMIN', 'OWNER'].includes(user.role) : true);
+  /**
+   * Przekazuję do aplikacji żądanie otwarcia wybranej zakładki.
+   * @param next nowy stan lub kolejny element
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
   function navigate(next: Section) { if(next==='Mój profil')setProfileSection(undefined); if(next==='Kalendarz')setCalendarEvent(undefined);if(next==='Komunikacja')setChatChannel(undefined); setOrganizationDepartment(undefined); setSection(next); if (userMenu.current) userMenu.current.open = false; }
+  /**
+   * Odświeżam stan sesji po zapisaniu nowego hasła.
+   * Nie przyjmuję argumentów.
+   * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+   */
   function passwordChanged() { setUser(null); setDepartmentTarget(undefined); setChatChannel(undefined); setCalendarEvent(undefined); setSection('Pulpit'); setNotice('Hasło zostało zmienione. Zaloguj się nowym hasłem.'); }
   return <div className="app-shell">
     <div className={'sidebar-rail'+(pinned?' pinned':'')}><aside className={`sidebar auto-sidebar${pinned?' pinned':''}`}><div className="sidebar-header"><a className="brand compact-brand" href="/" aria-label="UIWMS - pulpit"><span>U</span><span className="sidebar-label">IWMS</span></a><button className="sidebar-pin" aria-label={displayText(pinned?'Odepnij menu':'Przypnij menu')} aria-pressed={pinned} title={displayText(pinned?'Odepnij menu':'Przypnij menu')} onClick={()=>setPinned(v=>!v)}><Icon name="pin"/></button></div><nav className="workspace-nav" aria-label="Główna nawigacja">{navigationGroups.map(group=>{const items=group.items.filter(name=>visibleSections.includes(name));return items.length?<section className="sidebar-group" key={group.title}><h2 className="sidebar-group-heading"><span className="sidebar-label">{displayText(group.title)}</span><i aria-hidden="true"/></h2><div className="sidebar-group-items">{items.map(name=><button key={name} title={displayText(name)} aria-label={displayText(name)} className={section===name?'nav-item active':'nav-item'} aria-current={section===name?'page':undefined} onClick={()=>navigate(name)}><Icon name={sectionIcons[name]} className="nav-icon"/><span className="sidebar-label">{displayText(name)}</span></button>)}</div></section>:null;})}</nav><div className="sidebar-account"><span className="sidebar-account-icon"><Icon name="user"/></span><div className="sidebar-label"><strong>{displayText(user.displayName)}</strong><small>{userLabel}</small></div></div></aside></div>

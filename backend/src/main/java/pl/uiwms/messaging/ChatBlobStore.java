@@ -17,9 +17,21 @@ public class ChatBlobStore {
     private final ChatFiles files;
     private final TransactionTemplate transactions;
 
+    /**
+     * Przygotowuję obiekt ChatBlobStore z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     * @param files pliki objęte operacją ({@code ChatFiles})
+     * @param manager menedżer transakcji Spring ({@code PlatformTransactionManager})
+     */
     public ChatBlobStore(JdbcTemplate jdbc,ChatFiles files,PlatformTransactionManager manager){
         this.jdbc=jdbc;this.files=files;this.transactions=new TransactionTemplate(manager);
     }
+    /**
+     * Blokuję wskazany rekord na czas operacji.
+     * @param resource nazwa zasobu chronionego blokadą ({@code String})
+     * @param timeout limit oczekiwania w sekundach ({@code int})
+     * @return true po uzyskaniu blokady transakcyjnej; false po przekroczeniu czasu oczekiwania; pozostałe niepowodzenia zgłaszam jako błąd
+     */
     private boolean lock(String resource,int timeout){
         Integer result=jdbc.execute(connection->{
             var call=connection.prepareCall("{? = call sys.sp_getapplock(?, ?, ?, ?)}");
@@ -32,15 +44,36 @@ public class ChatBlobStore {
         if(result==null||result < -1)throw busy();
         return result>=0;
     }
+    /**
+     * Ustalam klucz wspólnej zawartości załączników.
+     * @param hash suma kontrolna danych ({@code String})
+     * @param size rozmiar zawartości w bajtach ({@code long})
+     * @return tekst ustalony przez metodę dla wspólnej zawartości załączników
+     */
     private String key(String hash,long size){return "content:"+hash.toLowerCase(Locale.ROOT)+":"+size;}
+    /**
+     * Wymagam aktywnej transakcji, rezerwuję blokadę nowego UUID i zapisuję tymczasowy plik załącznika z metadanymi.
+     * @param upload przesyłany załącznik ({@code MultipartFile})
+     * @return wynik operacji w postaci ChatFiles.Stored
+     */
     public ChatFiles.Stored stage(MultipartFile upload){
         if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("A chat upload requires a transaction");
         UUID id=UUID.randomUUID();
         if(!lock("file:"+id,10000))throw busy();
         return files.save(upload,id);
     }
+    /**
+     * Przygotowuję informację o zasobie zajętym przez równoczesną operację.
+     * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+     */
     private ResponseStatusException busy(){return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Załącznik jest przetwarzany. Ponów wysyłanie.");}
 
+    /**
+     * Odnajduję wspólną zawartość załącznika, sprawdzając hash, rozmiar i bajty oraz obsługując równoczesny zapis.
+     * Zapytania obejmują tabele: messaging.file_contents, messaging.file_blobs.
+     * @param staged pliki tymczasowe oczekujące na przypisanie ({@code List<ChatFiles.Stored>})
+     * @return kolekcja wyników dotyczących wspólnej zawartości załączników
+     */
     public List<ChatFiles.Stored> resolve(List<ChatFiles.Stored> staged){
         // Take all content locks in the same order, even for reversed multi-file uploads.
         var keys=new TreeSet<String>();
@@ -75,11 +108,21 @@ public class ChatBlobStore {
         return result;
     }
 
+    /**
+     * Odczytem tabeli ustawień rozpoczynam fizyczną transakcję SQL przed pierwszym wywołaniem sp_getapplock.
+     * Zapytania obejmują tabele: messaging.settings.
+     * Nie zwracam wartości.
+     */
     private void beginDatabaseTransaction(){
         // SQL Server starts the physical JDBC transaction lazily. A table read must
         // precede the first sp_getapplock RPC, which cannot start that transaction.
         jdbc.queryForObject("SELECT id FROM messaging.settings WHERE id=1",Integer.class);
     }
+    /**
+     * Usuwam niepowiązane rekordy zawartości pod blokadą i kasuję ich pliki po commit; sprzątam też stare nieprzypisane pliki tymczasowe.
+     * Zapytania obejmują tabele: messaging.file_blobs, messaging.attachments.
+     * Nie zwracam wartości.
+     */
     public void collect(){
         var candidates=jdbc.queryForList("SELECT TOP(100) CONVERT(varchar(36),b.id) AS id,b.sha256,b.byte_size FROM messaging.file_blobs b WHERE NOT EXISTS(SELECT 1 FROM messaging.attachments a WHERE a.blob_id=b.id) ORDER BY b.created_at,b.id");
         for(var candidate:candidates)transactions.executeWithoutResult(status->{
@@ -89,6 +132,10 @@ public class ChatBlobStore {
             // Recheck under the same content lock used by uploads. The FK is a final guard.
             var removed=jdbc.queryForList("DELETE messaging.file_blobs OUTPUT CONVERT(varchar(36),DELETED.id) WHERE id=? AND NOT EXISTS(SELECT 1 FROM messaging.attachments WHERE blob_id=?)",String.class,id,id);
             if(!removed.isEmpty())TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){
+                /**
+                 * Po zatwierdzeniu transakcji wykonuję odroczoną czynność.
+                 * Nie zwracam wartości.
+                 */
                 @Override public void afterCommit(){files.delete(UUID.fromString(id));}
             });
         });

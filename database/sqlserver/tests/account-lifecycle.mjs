@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { Client, sql } from './http-client.mjs';
+/**
+ * Generuję losowe hasło wyłącznie do scenariusza testowego z 24 bajtów kryptograficznych i dodatkiem wymaganych znaków.
+ * Nie przyjmuję argumentów.
+ * @returns nowe losowe hasło testowe
+ */
 const newSecret = () => randomBytes(24).toString('base64url') + '!Aa1';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup() {
   sql(`BEGIN TRANSACTION;
     DECLARE @users TABLE (id BIGINT PRIMARY KEY); INSERT @users SELECT id FROM iam.users WHERE username LIKE '__life_%';
@@ -22,6 +32,14 @@ try {
   cleanup();
   const owner = new Client(); assert.equal((await owner.login()).status, 204);
   const options = (await owner.request('/employees/options')).data;options.departments=options.departments.filter(d=>options.positions.some(p=>p.departmentId===d.id&&p.name==='Pracownik'));
+  /**
+   * Tworzę testowego pracownika z kontem, rolą i wybraną podstawą stawki.
+   * @param client klient testowego API
+   * @param suffix przyrostek oznaczenia
+   * @param role rola objęta zmianą lub sprawdzeniem
+   * @param basis podstawa rozliczenia
+   * @returns Promise z danymi utworzonego pracownika i konta
+   */
   async function create(client, suffix, role = 'EMPLOYEE', basis = 'HOUR') {
     const response = await client.post('/employees', { firstName: 'Lifecycle', lastName: suffix.replaceAll('_', ' '), email: `${suffix}@example.invalid`, hiredOn: '2026-10-01',
       departmentId: options.departments[0].id, positionId: options.data ? options.data.positions.find(item => item.departmentId === options.data.departments[0].id && item.name === 'Pracownik').id : options.positions.find(item => item.departmentId === options.departments[0].id && item.name === 'Pracownik').id, contractTypeId: options.contractTypes[0].id,
@@ -30,6 +48,12 @@ try {
       account: { username: `__life_${suffix}`, role } });
     assert.equal(response.status, 201, 'Employee and account must be created in one transaction'); return response.data;
   }
+  /**
+   * Aktywuję wskazany wpis scenariusza testowego.
+   * @param username login konta
+   * @param initial początkowe hasło konta testowego
+   * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+   */
   async function activate(username, initial) {
     const client = new Client(); assert.equal((await client.login(username, initial)).status, 204);
     assert.equal((await client.request('/auth/me')).data.mustChangePassword, true);

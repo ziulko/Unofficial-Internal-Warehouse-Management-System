@@ -10,8 +10,18 @@ import org.springframework.stereotype.Service;
 @Service
 public class DatabaseUsers implements UserDetailsService {
     private final JdbcTemplate jdbc;
+    /**
+     * Przygotowuję obiekt DatabaseUsers z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     */
     public DatabaseUsers(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /**
+     * Odczytuję konto po loginie i przygotowuję dane wymagane przez Spring Security.
+     * Zapytania obejmują tabele: iam.users, iam.credentials, iam.user_roles, iam.roles oraz powiązane dane.
+     * @param username login konta ({@code String})
+     * @return dane konta wymagane do uwierzytelnienia przez Spring Security
+     */
     @Override
     public UserDetails loadUserByUsername(String username) {
         var users = jdbc.query("""

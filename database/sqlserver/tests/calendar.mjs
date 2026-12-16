@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {Client,sql} from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__cal[_]%';
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
@@ -15,8 +20,20 @@ function cleanup(){sql(`BEGIN TRANSACTION;
  DELETE hr.compensation_rates WHERE contract_id IN(SELECT id FROM hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e));DELETE hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employee_departments WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employment_periods WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employees WHERE id IN(SELECT id FROM @e);COMMIT;`);}
 try{
  cleanup();const admin=new Client();assert.equal((await admin.login()).status,204);const opts=(await admin.request('/employees/options')).data,dept=opts.departments.find(d=>d.name==='Magazyn').id,foreignDept=opts.departments.find(d=>d.name==='Księgowość').id;
+ /**
+  * Przygotowuję osobę do operacji scenariusza testowego.
+  * @param name nazwa elementu
+  * @param departmentId identyfikator działu
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  async function person(name,departmentId=dept){const r=await admin.post('/employees',{firstName:'Test',lastName:name,departmentId,hiredOn:'2026-10-01',contractTypeId:opts.contractTypes[0].id,contractNumber:'__cal_'+name,validFrom:'2026-10-01',account:{username:'__cal_'+name,role:'EMPLOYEE'}});assert.equal(r.status,201);const c=new Client(),password=randomBytes(20).toString('base64url')+'!Aa1';assert.equal((await c.login('__cal_'+name,r.data.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:r.data.createdAccount.oneTimePassword,newPassword:password})).status,204);assert.equal((await c.login('__cal_'+name,password)).status,204);return {c,id:r.data.employee.id,user:r.data.createdAccount.userId};}
  const head=await person('Head'),leader=await person('Leader'),member=await person('Member'),outside=await person('Outside'),foreign=await person('Foreign',foreignDept),board=await person('Board'),peer=await person('Peer');
+ /**
+  * Zapisuję powołanie w zakresie scenariusza testowego.
+  * @param p dane przetwarzanego wpisu
+  * @param kind rodzaj operacji lub zasobu
+  * @returns Promise zakończenia operacji
+  */
  async function appoint(p,kind){const o=(await admin.request('/organization')).data;assert.equal((await admin.post('/organization/appointments',{employeeId:p.id,kind,departmentId:kind==='DEPARTMENT_HEAD'?dept:null,enabled:true,expectedRevision:o.revision})).status,200);}
  await appoint(head,'DEPARTMENT_HEAD');await appoint(peer,'DEPARTMENT_HEAD');await appoint(board,'BOARD_MEMBER');let o=(await admin.request('/organization')).data;assert.equal((await admin.post('/organization/supervision',{departmentId:dept,boardUserId:board.user,expectedRevision:o.revision})).status,200);
  let group=(await head.c.post('/organization/groups',{departmentId:dept,name:'__cal_group',type:'PROJECT',leaderEmployeeId:leader.id,active:true,memberIds:[member.id]})).data;assert.ok(group.id);

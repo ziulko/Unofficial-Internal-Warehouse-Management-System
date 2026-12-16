@@ -3,6 +3,11 @@ import {useEffect,useState} from 'react';
 import {api} from '@/lib/api';
 import {organizationLabels} from './OrganizationPage';
 interface Info {level:string;departments:{id:number;name:string;heads:string|null;supervisor:string|null}[];groups:{id:number;name:string;type:string;departmentId:number;isLeader:boolean|number;leader:string}[]}
+/**
+ * Buduję widok organizacji firmy i grup i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola employeeId.
+ * @returns elementy React składające się na opisany widok
+ */
 export function EmployeeOrganization({employeeId}:{employeeId:number}){
  const [info,setInfo]=useState<Info|null>(null),[error,setError]=useState('');
  useEffect(()=>{let active=true;api<Info>('/organization/employees/'+employeeId).then(d=>{if(active)setInfo(d);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[employeeId]);

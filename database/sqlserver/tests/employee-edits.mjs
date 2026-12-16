@@ -1,6 +1,11 @@
 // Real HTTP/SQL tests; fixed test backend and database, no main employee data.
 import assert from 'node:assert/strict';
 import { Client, sql } from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup() {
   sql(`BEGIN TRANSACTION;
     DECLARE @e TABLE(id BIGINT PRIMARY KEY); INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__edit_%' UNION SELECT id FROM hr.employees WHERE employee_number='__edit_sqldup';

@@ -9,6 +9,15 @@ import unittest
 
 class GitleaksReportTests(unittest.TestCase):
     def run_report(self, source, outcome):
+        """Uruchamiam generator raportu na odizolowanych danych testowych i zbieram jego pliki wynikowe.
+
+        Args:
+            source: źródło danych.
+            outcome: status zakończenia skanu.
+
+        Returns:
+            wynik procesu oraz ścieżki raportu i podsumowania.
+        """
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -22,6 +31,13 @@ class GitleaksReportTests(unittest.TestCase):
         return result, public, summary
 
     def test_findings_omit_values_matches_and_author_details(self):
+        """Sprawdzam pomijanie wartości sekretów, fragmentów kodu i danych autorów w raporcie.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         fixture = {'RuleID': 'fixture-rule', 'File': 'sample.txt', 'StartLine': 2,
                    'Secret': 'fixture-only-value', 'Match': 'fixture-only-value',
                    'Author': 'Fixture author', 'Email': 'fixture@example.invalid',
@@ -36,11 +52,25 @@ class GitleaksReportTests(unittest.TestCase):
             self.assertNotIn(value, public.read_text(encoding='utf-8') + summary.read_text(encoding='utf-8'))
 
     def test_successful_empty_report_is_passed(self):
+        """Sprawdzam poprawne oznaczenie zakończonego skanu bez zgłoszeń.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         result, public, _ = self.run_report('[]', 'success')
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(public.read_text(encoding='utf-8'))['status'], 'passed')
 
     def test_execution_failure_is_not_reported_as_clean(self):
+        """Sprawdzam odróżnianie awarii skanera od wyniku bez zgłoszeń.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         for source, outcome in ((None, 'failure'), ('[]', 'failure'), ('broken', 'failure'),
                                 ('{}', 'success'), ('[]', 'skipped'), ('[{"RuleID":"fixture"}]', 'success')):
             with self.subTest(source=source, outcome=outcome):

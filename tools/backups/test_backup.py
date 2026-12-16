@@ -12,6 +12,13 @@ import backup
 
 class BackupTests(unittest.TestCase):
     def test_encryption_roundtrip_tamper_and_wrong_key(self):
+        """Sprawdzam szyfrowanie i odtwarzanie oraz odrzucenie uszkodzonych danych i błędnego klucza.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             source = root / 'source'
@@ -29,6 +36,15 @@ class BackupTests(unittest.TestCase):
                 backup.decrypt(encrypted, root / 'tampered', b'a' * 32)
 
     def archive(self, root, entries):
+        """Buduję niewielkie archiwum ze wskazanych wpisów do sprawdzenia mechanizmu kopii.
+
+        Args:
+            root: katalog roboczy testu.
+            entries: wpisy tworzonego archiwum.
+
+        Returns:
+            ścieżka archiwum testowego.
+        """
         target = root / 'archive'
         with tarfile.open(target, 'w:gz') as tar:
             for name, value in entries:
@@ -38,6 +54,13 @@ class BackupTests(unittest.TestCase):
         return target
 
     def test_manifest_and_missing_files(self):
+        """Sprawdzam spójność manifestu i wykrywanie brakujących plików.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             metadata = {'format': 1, 'files': {'database.bak': {'size': 3, 'sha256': backup.hashlib.sha256(b'abc').hexdigest()}}}
@@ -53,6 +76,13 @@ class BackupTests(unittest.TestCase):
                 backup.unpack(archive, target)
 
     def test_unsafe_duplicate_and_link_paths(self):
+        """Sprawdzam odrzucenie niebezpiecznych ścieżek, duplikatów i dowiązań w archiwum.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         for path in ('../outside', '/absolute', 'x/../../x', 'C:/x', 'x\\y', 'x//y'):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 backup.safe_name(path)
@@ -71,11 +101,25 @@ class BackupTests(unittest.TestCase):
                 backup.unpack(archive, root / 'out-link')
 
     def test_database_identifiers(self):
+        """Sprawdzam walidację nazw baz danych.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         self.assertEqual(backup.identifier('uiwms_schema_test'), 'uiwms_schema_test')
         with self.assertRaises(ValueError):
             backup.identifier('uiwms]; DROP DATABASE uiwms;--')
 
     def test_retention_preserves_unverified_copies_and_two_newest(self):
+        """Sprawdzam zachowanie niesprawdzonych kopii i co najmniej dwóch najnowszych.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             key = root / 'key'
@@ -97,6 +141,13 @@ class BackupTests(unittest.TestCase):
                 backup.prune(root, 1, key)
 
     def test_maintenance_lock_is_released_after_failure(self):
+        """Sprawdzam zwolnienie blokady kopii po błędzie.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         args = backup.argparse.Namespace(database='uiwms', key='ignored', sql_container='sqlserver')
         with patch.object(backup, 'key_bytes'), patch.object(backup, 'inspect', return_value={'Image': 'image'}), \
              patch.object(backup, 'docker', return_value=b'owned-lock'), \
@@ -106,6 +157,13 @@ class BackupTests(unittest.TestCase):
             backup.docker.assert_called_with('rm', '-v', 'owned-lock')
 
     def test_snapshot_failure_restores_database_before_restarting_backend(self):
+        """Sprawdzam przywrócenie zapisu bazy po błędzie przed ponownym uruchomieniem backendu.
+
+        Nie przyjmuję argumentów.
+
+        Returns:
+            brak wartości; nieudana asercja kończy test błędem.
+        """
         for fail_readwrite in (False, True):
             with self.subTest(fail_readwrite=fail_readwrite), tempfile.TemporaryDirectory() as name:
                 root = Path(name)
@@ -122,12 +180,30 @@ class BackupTests(unittest.TestCase):
                 events = []
 
                 def query(container, statement):
+                    """Rejestruję wywołanie zależności testowej i zwracam odpowiedź wymaganą przez scenariusz.
+
+                    Args:
+                        container: nazwa kontenera SQL.
+                        statement: polecenie SQL.
+
+                    Returns:
+                        kontrolowana odpowiedź SQL scenariusza testowego.
+                    """
                     events.append(statement)
                     if statement.startswith('BACKUP') or (fail_readwrite and 'SET READ_WRITE' in statement):
                         raise RuntimeError('Injected failure')
                     return '0'
 
                 def docker(*arguments, **kwargs):
+                    """Rejestruję wywołanie zależności testowej i zwracam odpowiedź wymaganą przez scenariusz.
+
+                    Args:
+                        *arguments: pozycyjne argumenty wywołania.
+                        **kwargs: nazwane opcje wywołania.
+
+                    Returns:
+                        bajty odpowiedzi polecenia Docker.
+                    """
                     events.append(arguments)
                     return b''
 

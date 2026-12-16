@@ -23,6 +23,11 @@ interface AssetInput{tag:string;serialNumber:string;accessoryNotes:string}
 interface Lookup{id:number;sku:string;name:string;baseUnitId:number;tracking:string;unit:string}
 type Tab='catalog'|'stock'|'receipts'|'issues'|'tools'|'assignments'|'history'|'locations'|'settings';
 const movement:Record<string,string>={RECEIPT:'Przyjęcie',ISSUE:'Wydanie',RETURN:'Zwrot',ADJUSTMENT:'Korekta'};
+/**
+ * Buduję widok katalogu i stanów magazynu i wiążę jego dane z obsługą dostępnych akcji.
+ * Nie przyjmuję argumentów.
+ * @returns elementy React składające się na opisany widok
+ */
 export function InventoryPage(){
  const [ctx,setCtx]=useState<Context|null>(null),[tab,setTab]=useState<Tab>('catalog'),[loc,setLoc]=useState(''),[revision,setRevision]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState(''),[pending,setPending]=useState(false),[search,setSearch]=useState(''),[page,setPage]=useState(0),[products,setProducts]=useState<Product[]>([]),[total,setTotal]=useState(0),[loading,setLoading]=useState(false),[detail,setDetail]=useState<ProductDetail|null>(null),[editing,setEditing]=useState(false);
  const [alerts,setAlerts]=useState<StockMetric[]>([]),[lowOnly,setLowOnly]=useState(false),[policy,setPolicy]=useState<StockMetric|null>(null),[minimum,setMinimum]=useState('0'),[target,setTarget]=useState('0'),[replenishment,setReplenishment]=useState<Replenishment|null>(null),[replenishUnit,setReplenishUnit]=useState(''),[replenishQty,setReplenishQty]=useState(''),[replenishPrice,setReplenishPrice]=useState('');
@@ -41,15 +46,47 @@ export function InventoryPage(){
  const [kitProfile,setKitProfile]=useState<number|null>(null);
  const [toolAction,setToolAction]=useState<{asset:Tool;action:'issue'|'return'}|null>(null);
  const [selectedWarehouse,setSelectedWarehouse]=useState('');const warehouseRef=useRef('');
+ /**
+  * Zamykam kartę produktu i stan związany z jej edycją.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function closeProduct(){if(pending)return;productRequest.current++;setDetail(null);setEditing(false);setError('');}
  useEffect(()=>{const dialog=productDialog.current;if((detail||editing)&&tab==='catalog'){if(dialog&&!dialog.open)dialog.showModal();}else if(dialog?.open)dialog.close();},[detail,editing,tab]);
  const stockById=new Map(stock.map(p=>[p.id,p]));
+ /**
+  * Dobieram skrót znanej jednostki; dla pozostałych używam małej nazwy jednostki.
+  * @param id identyfikator zasobu objętego operacją katalogu i stanów magazynu
+  * @returns skrót lub nazwa jednostki, a przy jej braku pusty tekst
+  */
  function unitLabel(id:number){const u=ctx?.units.find(u=>u.id===id);return({PCS:'szt.',KG:'kg',L:'l',M:'m',M2:'m²',BAG:'worek',BOX:'pud.'} as Record<string,string>)[u?.code||'']||u?.name.toLocaleLowerCase('pl')||'';}
+ /**
+  * Odświeżam dane katalogu i stanów magazynu.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function refresh(){setRevision(v=>v+1);}
  useEffect(()=>{let active=true;api<Context>('/inventory/context').then(c=>{if(active){const choices=c.warehouses.filter(w=>w.canManage||c.locations.some(l=>l.warehouseId===w.id));const wanted=choices.find(w=>w.id===Number(warehouseRef.current))||choices[0];warehouseRef.current=String(wanted?.id||'');setSelectedWarehouse(warehouseRef.current);setCtx(c);setLoc(old=>c.locations.some(l=>l.id===Number(old)&&l.warehouseId===wanted?.id)?old:String(c.locations.find(l=>l.warehouseId===wanted?.id)?.id||''));}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[revision]);
  useEffect(()=>{let active=true;const timer=window.setTimeout(()=>{setLoading(true);api<{items:Product[];total:number}>('/inventory/products?page='+page+'&'+filterQuery).then(p=>{if(active){setProducts(p.items);setTotal(p.total);}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});},200);return()=>{active=false;window.clearTimeout(timer);};},[filterQuery,page,revision]);
+ /**
+  * Wybieram magazyn lub sektor i odświeżam zależne dane.
+  * @param warehouseId identyfikator hali magazynowej
+  * @param locationId identyfikator sektora magazynu
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function choosePlace(warehouseId:number,locationId?:number){warehouseRef.current=String(warehouseId);setSelectedWarehouse(String(warehouseId));setLoc(String(locationId??ctx?.locations.find(l=>l.warehouseId===warehouseId)?.id??''));setReceiptFocus(null);setToolAction(null);}
+ /**
+  * Odświeżam strukturę magazynu i wybraną lokalizację po zapisie.
+  * @param warehouseId identyfikator hali magazynowej
+  * @param locationId identyfikator sektora magazynu
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function structureChanged(warehouseId?:number,locationId?:number){if(warehouseId)choosePlace(warehouseId,locationId);refresh();}
+ /**
+  * Otwieram wskazaną sekcję interfejsu.
+  * @param id identyfikator zasobu objętego operacją katalogu i stanów magazynu
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function showTab(id:Tab){setTab(id);if(id!=='issues')setIssueCreating(false);if(id!=='receipts')setReceiptCreating(false);}
  const location=ctx?.locations.find(l=>l.id===Number(loc));
  useEffect(()=>{if((['stock','tools','assignments','issues','history'].includes(tab)&&!location?.canRead)||(tab==='receipts'&&!location?.canReceive))setTab('catalog');},[tab,location?.canRead,location?.canReceive]);
@@ -61,16 +98,74 @@ export function InventoryPage(){
  useEffect(()=>{let active=true;setAlerts([]);setPolicy(null);setReplenishment(null);if(!loc||!location?.canRead)return;api<StockMetric[]>('/inventory/stock-alerts?locationId='+loc).then(r=>{if(active)setAlerts(r);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[loc,revision,location?.canRead]);
  useEffect(()=>{replenishNonce.current=null;},[replenishment,replenishUnit,replenishQty,replenishPrice]);
  const visibleStock=lowOnly?stock.filter(p=>p.lowStock):stock;
+ /**
+  * Wczytuję istniejącą regułę do formularza edycji.
+  * @param id identyfikator zasobu objętego operacją katalogu i stanów magazynu
+  * @returns Promise zakończenia operacji
+  */
  async function editPolicy(id:number){setError('');try{const p=await api<StockMetric>('/inventory/products/'+id+'/stock-policy?locationId='+loc);setPolicy(p);setMinimum(String(p.minimum??0));setTarget(String(p.target??0));}catch(e){setError(e instanceof Error?e.message:'Nie udało się odczytać minimum.');}}
+ /**
+  * Zapisuję regułę zamówień lub dostępu z formularza.
+  * @param e zdarzenie interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function savePolicy(e:FormEvent){e.preventDefault();if(!policy)return;setPending(true);setError('');try{await mutate('/inventory/products/'+policy.id+'/stock-policy?locationId='+loc,{minimum,target,expectedVersion:policy.policyVersion});setPolicy(null);setNotice('Zapisano minimum i stan docelowy dla całego magazynu.');refresh();}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać minimum.');}finally{setPending(false);}}
+ /**
+  * Otwieram formularz uzupełnienia magazynu dla wskazanego produktu.
+  * @param id identyfikator zasobu objętego operacją katalogu i stanów magazynu
+  * @returns Promise zakończenia operacji
+  */
  async function openReplenishment(id:number){setError('');try{const r=await api<Replenishment>('/inventory/replenishment?locationId='+loc+'&productId='+id);setReplenishment(r);setReplenishUnit(String(r.baseUnitId));setReplenishQty(String(r.suggested));setReplenishPrice('');}catch(e){setError(e instanceof Error?e.message:'Nie udało się przygotować zamówienia.');}}
+ /**
+  * Wysyłam zatwierdzoną propozycję zamówienia uzupełniającego.
+  * @param e zdarzenie interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function orderReplenishment(e:FormEvent){e.preventDefault();if(!replenishment)return;setPending(true);setError('');replenishNonce.current??=crypto.randomUUID();try{const r=await mutate<{id:number;number?:string}>('/inventory/replenishment',{requestId:replenishNonce.current,productId:replenishment.id,locationId:Number(loc),unitId:Number(replenishUnit),quantity:replenishQty,unitPrice:replenishPrice});setReplenishment(null);setNotice('Utworzono zamówienie uzupełniające '+(r.number||'#'+r.id)+'. Oczekuje na decyzję wskazanej księgowości.');refresh();}catch(e){setError(e instanceof Error?e.message:'Nie udało się złożyć zamówienia.');}finally{setPending(false);}}
+ /**
+  * Otwieram szczegóły katalogu i stanów magazynu.
+  * @param id identyfikator zasobu objętego operacją katalogu i stanów magazynu
+  * @param edit stan lub tryb edycji
+  * @returns Promise zakończenia operacji
+  */
  async function open(id:number,edit=false){const request=++productRequest.current;setError('');try{const p=await api<ProductDetail>('/inventory/products/'+id);if(request!==productRequest.current)return;setDetail(p);setEditing(edit);if(edit)fill(p);}catch(e){setError(e instanceof Error?e.message:'Nie udało się otworzyć produktu.');}}
+ /**
+  * Wypełniam formularz odczytanymi danymi.
+  * @param p dane operacji opisane przez typ ProductDetail
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function fill(p:ProductDetail){setProductForm({sku:p.sku,name:p.name,family:p.family,brand:p.brand||'',categoryId:String(p.categoryId),baseUnitId:String(p.baseUnitId),kind:p.kind,returnable:p.returnable,description:p.description||'',active:p.active});const v:Record<number,string|boolean>={};for(const a of p.attributes)v[a.attributeId]=a.textValue??(a.numberValue!==null?String(a.numberValue):a.booleanValue!==null?a.booleanValue:a.optionId!==null?String(a.optionId):'');setValues(v);setConversions(p.conversions.filter(c=>c.unitId!==p.baseUnitId).map(c=>({unitId:String(c.unitId),baseQuantity:String(c.baseQuantity)})));}
+ /**
+  * Przygotowuję pusty formularz nowego produktu.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function newProduct(){if(!ctx)return;productRequest.current++;setDetail(null);setEditing(true);setError('');setValues({});setConversions([]);setProductForm({sku:'',name:'',family:'',brand:'',categoryId:String(ctx.categories.find(c=>c.code==='GK')?.id||ctx.categories[0]?.id||''),baseUnitId:String(ctx.units.find(u=>u.code==='PCS')?.id||''),kind:'MATERIAL',returnable:false,description:'',active:true});}
+ /**
+  * Sprawdzam formularz produktu i zapisuję jego dane w API.
+  * @param e zdarzenie interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function saveProduct(e:FormEvent){e.preventDefault();if(!ctx)return;setPending(true);setError('');try{const attrs=ctx.categoryAttributes.filter(a=>a.categoryId===Number(productForm.categoryId)).flatMap(link=>{const d=ctx.definitions.find(d=>d.id===link.attributeId);if(!d)return[];const value=values[d.id];if(d.valueType!=='BOOLEAN'&&(value===undefined||value===''))return[];return[{attributeId:d.id,textValue:d.valueType==='TEXT'?String(value):null,numberValue:d.valueType==='NUMBER'?String(value):null,booleanValue:d.valueType==='BOOLEAN'?Boolean(value):null,optionId:d.valueType==='CHOICE'?Number(value):null}];});const p=await mutate<ProductDetail>('/inventory/products'+(detail?'/'+detail.id:''),{...productForm,brand:productForm.brand||null,description:productForm.description||null,categoryId:Number(productForm.categoryId),baseUnitId:Number(productForm.baseUnitId),attributes:attrs,conversions:conversions.map(c=>({unitId:Number(c.unitId),baseQuantity:c.baseQuantity})),expectedVersion:detail?.version});setDetail(p);setEditing(false);setNotice('Zapisano wariant produktu. Stan zmienia się wyłącznie przez operacje magazynowe.');refresh();}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać produktu.');}finally{setPending(false);}}
+ /**
+  * Otwieram formularz nowego przyjęcia z wybranym produktem.
+  * @param p dane operacji opisane przez typ Lookup
+  * @returns Promise zakończenia operacji
+  */
  async function startReceipt(p:Lookup){if(!location?.canReceive||pending)return;setReceiptFocus(p);setReceiptCreating(true);setIssueCreating(false);setError('');setNotice('');setTab('receipts');}
+ /**
+  * Otwieram konfigurację wybranego elementu.
+  * @param e zdarzenie interfejsu
+  * @param path ścieżka pliku lub adres zasobu
+  * @param body dane operacji opisane przez typ (f:FormData)=>unknown
+  * @returns Promise zakończenia operacji
+  */
  async function configure(e:FormEvent<HTMLFormElement>,path:string,body:(f:FormData)=>unknown){e.preventDefault();const form=e.currentTarget;setPending(true);setError('');try{await mutate('/inventory/'+path,body(new FormData(form)));form.reset();setNotice('Zapisano słownik magazynu.');refresh();}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać.');}finally{setPending(false);}}
+ /**
+  * Renderuję markę i atrybuty produktu powiązanego z egzemplarzem oraz uwagi przy przyjęciu.
+  * @param tool dane egzemplarza narzędzia
+  * @returns fragment JSX z opisem wyposażenia albo komunikatem o braku opisu zestawu
+  */
  function kit(tool:Tool){try{const p=JSON.parse(tool.kitSnapshot||'{}') as {brand?:string;name?:string;attributes?:{name:string;value:string}[]};return <><p className="muted">Marka: {p.brand||'nie podano'}</p><dl className="tool-kit-summary">{p.attributes?.map((a,i)=><div key={i}><dt>{displayText(a.name)}</dt><dd>{displayText(/^-?\d+(\.\d+)?$/.test(a.value)?Number(a.value).toLocaleString('pl-PL',{maximumFractionDigits:6}):a.value)}</dd></div>)}</dl>{tool.accessoryNotes&&<p>Uwagi przy przyjęciu: {tool.accessoryNotes}</p>}</>;}catch{return <p className="muted">Brak opisu zestawu.</p>;}}
  const navGroups:{label:string;items:[Tab,string,boolean][]}[]=[{label:'Zasoby',items:[['catalog','Katalog produktów',true],['stock','Stany towarów',!!location?.canRead],['tools','Narzędzia',!!location?.canRead],['assignments','Komu wydano',!!location?.canRead]]},{label:'Dokumenty i historia',items:[['receipts','Przyjęcia',!!location?.canReceive],['issues','Wydania',!!location?.canRead],['history','Historia ruchów',!!location?.canRead]]},{label:'Ustawienia',items:[['locations','Hale i sektory',!!ctx?.canManage],['settings','Słowniki',!!ctx?.canManage]]}];
  const warehouseChoices=ctx?.warehouses.filter(w=>w.canManage||ctx.locations.some(l=>l.warehouseId===w.id))||[],hall=warehouseChoices.find(w=>w.id===Number(selectedWarehouse)),sectorChoices=ctx?.locations.filter(l=>l.warehouseId===Number(selectedWarehouse))||[];

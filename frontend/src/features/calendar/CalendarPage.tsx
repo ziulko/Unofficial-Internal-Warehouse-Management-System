@@ -12,17 +12,60 @@ const ZONE='Europe/Warsaw',HOUR=56;
 const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit'});
 const timeFormatter=new Intl.DateTimeFormat('pl-PL',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const fullFormatter=new Intl.DateTimeFormat('pl-PL',{timeZone:ZONE,weekday:'short',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+/**
+ * Zamieniam chwilę na klucz dnia w strefie Europe/Warsaw.
+ * @param date data używana przez operację
+ * @returns data YYYY-MM-DD odpowiadająca tej chwili w strefie kalendarza
+ */
 function key(date:Date){return dateFormatter.format(date);}
+/**
+ * Przesuwam dzień YYYY-MM-DD o n dni, wykonując obliczenie na południu UTC.
+ * @param day dzień kalendarza
+ * @param n liczba używana do obliczenia lub formatowania
+ * @returns przesunięta data YYYY-MM-DD; ujemne n cofa datę
+ */
 function add(day:string,n:number){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+/**
+ * Wyznaczam poniedziałek tygodnia zawierającego wskazany dzień.
+ * @param day dzień kalendarza
+ * @returns data poniedziałku w formacie YYYY-MM-DD
+ */
 function monday(day:string){const weekday=new Date(day+'T12:00:00Z').getUTCDay();return add(day,-((weekday+6)%7));}
+/**
+ * Odczytuję godzinę i minutę chwili w Europe/Warsaw i przeliczam je na pozycję w siatce dnia.
+ * @param iso data w formacie ISO
+ * @returns liczba minut od północy w strefie kalendarza
+ */
 function minutes(iso:string){const parts=timeFormatter.format(new Date(iso)).split(':').map(Number);return parts[0]*60+parts[1];}
+/**
+ * Formatuję początek i koniec konkretnego wydarzenia w strefie Europe/Warsaw.
+ * @param event zdarzenie aplikacji lub interfejsu
+ * @returns opis obu dat i godzin wydarzenia w polskiej lokalizacji
+ */
 function range(event:Summary){return `${fullFormatter.format(new Date(event.startsAt))} - ${fullFormatter.format(new Date(event.endsAt))}`;}
 interface Segment {event:Summary;start:number;end:number;lane:number;lanes:number}
+/**
+ * Dzielę wydarzenia na fragmenty widoczne w siatce kalendarza.
+ * @param events wydarzenia kalendarza
+ * @param day dzień kalendarza
+ * @returns przygotowana wartość items
+ */
 function segments(events:Summary[],day:string){
  const items:Segment[]=events.flatMap(event=>{const startKey=key(new Date(event.startsAt)),endKey=key(new Date(event.endsAt));if(startKey>day||endKey<day||(endKey===day&&minutes(event.endsAt)===0))return [];return [{event,start:startKey<day?0:minutes(event.startsAt),end:endKey>day?1440:minutes(event.endsAt),lane:0,lanes:1}];}).sort((a,b)=>a.start-b.start||b.end-a.end||a.event.id-b.event.id);
- let cluster:Segment[]=[],ends:number[]=[],until=-1;function finish(){for(const s of cluster)s.lanes=ends.length;cluster=[];ends=[];}
+ let cluster:Segment[]=[],ends:number[]=[],until=-1;
+ /**
+  * Kończę przetwarzanie operacji i zapisuję jej wynik.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
+ function finish(){for(const s of cluster)s.lanes=ends.length;cluster=[];ends=[];}
  for(const s of items){if(s.start>=until){finish();until=-1;}let lane=ends.findIndex(end=>end<=s.start);if(lane<0)lane=ends.length;s.lane=lane;ends[lane]=s.end;cluster.push(s);until=Math.max(until,s.end);}finish();return items;
 }
+/**
+ * Buduję widok wydarzeń kalendarza i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola initialEvent.
+ * @returns elementy React składające się na opisany widok
+ */
 export function CalendarPage({initialEvent}:{initialEvent?:number}){
  const [now,setNow]=useState(()=>new Date()),[week,setWeek]=useState(()=>monday(key(new Date()))),[events,setEvents]=useState<Summary[]>([]),[context,setContext]=useState<Context|null>(null),[selected,setSelected]=useState<EventDetail|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
  const [creating,setCreating]=useState(false),[dept,setDept]=useState(''),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[location,setLocation]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[people,setPeople]=useState<Person[]>([]),[peopleLoading,setPeopleLoading]=useState(false),[ids,setIds]=useState<number[]>([]),[search,setSearch]=useState(''),[preview,setPreview]=useState<Preview|null>(null),[ack,setAck]=useState(false),[pending,setPending]=useState(false),[notice,setNotice]=useState(''),[detailLoading,setDetailLoading]=useState(false);
@@ -34,11 +77,41 @@ export function CalendarPage({initialEvent}:{initialEvent?:number}){
  useEffect(()=>{scroll.current?.scrollTo({top:7*HOUR});},[]);
  useEffect(()=>{let active=true;setPeople([]);setIds([]);setPreview(null);setAck(false);if(creating&&dept){setPeopleLoading(true);api<Person[]>('/calendar/people?departmentId='+dept).then(p=>{if(active)setPeople(p);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setPeopleLoading(false);});}return()=>{active=false;};},[creating,dept]);
  useEffect(()=>{setPreview(null);setAck(false);},[dept,title,description,location,start,end,ids]);
+ /**
+  * Otwieram formularz.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function openForm(){setError('');setNotice('');setCreating(true);setPreview(null);setAck(false);setTitle('');setDescription('');setLocation('');setSearch('');setIds([]);const day=key(now)>=week&&key(now)<add(week,7)?key(now):week;setStart(day+'T09:00');setEnd(day+'T10:00');}
+ /**
+  * Wybieram wpis i wczytuję dane potrzebne do jego obsługi.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function choose(event:Summary){const request=++detailRequest.current;setDetailLoading(true);setError('');try{const data=await api<EventDetail>('/calendar/events/'+event.id);if(request===detailRequest.current)setSelected(data);}catch(e){if(request===detailRequest.current)setError(e instanceof Error?e.message:'Nie udało się pobrać szczegółów.');}finally{if(request===detailRequest.current)setDetailLoading(false);}}
+ /**
+  * Składam dane formularza wydarzenia z wybranym działem, czasem i uczestnikami; pusty opis i miejsce zamieniam na null.
+  * Nie przyjmuję argumentów.
+  * @returns obiekt departmentId, title, description, location, startsAt, endsAt i participantIds do podglądu lub zapisu wydarzenia
+  */
  const input=()=>({departmentId:Number(dept),title,description:description||null,location:location||null,startsAt:start,endsAt:end,participantIds:ids});
+ /**
+  * Przygotowuję dane do sprawdzenia wydarzeń kalendarza.
+  * @param e zdarzenie interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function review(e:FormEvent){e.preventDefault();setPending(true);setError('');setPreview(null);setAck(false);try{setPreview(await mutate<Preview>('/calendar/preview',input()));}catch(e){setError(e instanceof Error?e.message:'Nie udało się sprawdzić terminu.');}finally{setPending(false);}}
+ /**
+  * Zapisuję zmiany wydarzeń kalendarza.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function save(){if(!preview)return;setPending(true);setError('');try{const event=await mutate<EventDetail>('/calendar/events',{...input(),previewToken:preview.token,acknowledgeConflicts:ack});detailRequest.current++;setDetailLoading(false);setSelected(event);setCreating(false);setRevision(r=>r+1);setWeek(monday(key(new Date(event.startsAt))));setNotice('Zapisano wydarzenie. Zaproszone osoby nie są automatycznie potwierdzonymi uczestnikami.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać.');setPreview(null);setAck(false);}finally{setPending(false);}}
+ /**
+  * Anuluję operację dotyczącą wydarzeń kalendarza.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function cancel(){if(!selected)return;setPending(true);setError('');try{await mutate('/calendar/events/'+selected.id+'/cancel',{expectedVersion:selected.version});detailRequest.current++;setSelected(null);setDetailLoading(false);setRevision(r=>r+1);setNotice('Anulowano wydarzenie. Historia i lista uczestników zostały zachowane.');const next=await api<{event:EventDetail|null}>('/calendar/next');setSelected(next.event);}catch(e){setError(e instanceof Error?e.message:'Nie udało się anulować.');}finally{setPending(false);}}
  const days=Array.from({length:7},(_,i)=>add(week,i)),today=key(now),currentMinute=minutes(now.toISOString());
  return <><div className="section-heading"><div><p className="eyebrow">SPOTKANIA I WSPÓLNE TERMINY</p><h1>Kalendarz</h1></div>{!!context?.departments.length&&<button className="primary-button" disabled={pending} onClick={openForm}>+ Nowe wydarzenie</button>}</div><p className="muted">Widok tygodnia · godziny w strefie Europe/Warsaw. Kliknij wydarzenie, aby zobaczyć jego pełne dane.</p>

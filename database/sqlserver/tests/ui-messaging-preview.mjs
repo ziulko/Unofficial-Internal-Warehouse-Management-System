@@ -8,6 +8,14 @@ if(process.argv[2]==='cleanup'){
  execFileSync(process.execPath,['database/sqlserver/tests/ui-preview.mjs','prepare'],{stdio:'inherit'});
  const admin=new Client(),worker=new Client();for(const[c,name]of[[admin,'admin'],[worker,'worker']])assert.equal((await c.login('__ui_preview_'+name,'PreviewOnly!Warehouse2026')).status,204);
  const aid=(await admin.request('/auth/me')).data.id,wid=(await worker.request('/auth/me')).data.id;
+ /**
+  * Wysyłam wiadomość do wskazanej rozmowy demonstracyjnej, opcjonalnie dodając przykładowy plik.
+  * @param c przetwarzany wpis lub klient
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @param body treść żądania
+  * @param attach załącznik do powiązania
+  * @returns Promise z danymi zapisanej wiadomości
+  */
  async function send(c,id,body,attach=false){const f=new FormData();f.append('payload',new Blob([JSON.stringify({body,clientId:randomUUID()})],{type:'application/json'}));if(attach)f.append('files',new Blob(['Plan dostaw — dane fikcyjne.\nGodzina: 09:00\nStrefa: A']), 'Plan-dostaw.txt');const token=(await c.request('/auth/csrf')).data;const r=await c.request('/chat/channels/'+id+'/messages',{method:'POST',headers:{[token.headerName]:token.token},body:f});assert.equal(r.status,200);return r.data;}
  const dm=(await admin.post('/chat/direct',{userId:wid})).data.id;
  await send(admin,dm,'Cześć Jan! Czy możemy potwierdzić przyjęcie porannej dostawy?');

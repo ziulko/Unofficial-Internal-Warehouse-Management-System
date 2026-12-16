@@ -11,11 +11,34 @@ import {organizationLabels} from '@/features/organization/OrganizationPage';
 import type {SessionUser} from './auth';
 type Section='personal'|'employment'|'tools'|'organization'|'account'|'history'|'dashboard';
 const sections:{id:Section;title:string;icon:string;hint:string}[]=[{id:'personal',title:'Informacje',icon:'user',hint:'Twoja karta pracownika'},{id:'employment',title:'Zatrudnienie',icon:'invoice',hint:'Umowy, stanowiska i stawki'},{id:'tools',title:'Narzędzia',icon:'warehouse',hint:'Wydania i rozliczenia zwrotów'},{id:'organization',title:'Zespół i grupy',icon:'users',hint:'Twoje miejsce w organizacji'},{id:'account',title:'Konto i bezpieczeństwo',icon:'lock',hint:'Logowanie i dostęp'},{id:'history',title:'Historia zmian',icon:'history',hint:'Zdarzenia dotyczące profilu'},{id:'dashboard',title:'Wygląd pulpitu',icon:'grid',hint:'Kafelki, kolejność i szerokość'}];
+/**
+ * Buduję widok własnego profilu i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola user, onChangePassword, initialSection.
+ * @returns elementy React składające się na opisany widok
+ */
 export function OwnProfile({user,onChangePassword,initialSection}:{user:SessionUser;onChangePassword:()=>void;initialSection?:'dashboard'|'tools'}){
  const [profile,setProfile]=useState<Profile|null>(null),[history,setHistory]=useState<AccountEvent[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>(initialSection||'personal');
  useEffect(()=>{setSection(initialSection||'personal');},[initialSection]);
- useEffect(()=>{const tools=()=>setSection('tools');const settings=()=>setSection('dashboard');window.addEventListener('open-own-tools',tools);window.addEventListener('open-profile-settings',settings);return()=>{window.removeEventListener('open-own-tools',tools);window.removeEventListener('open-profile-settings',settings);};},[]);
- useEffect(()=>{let active=true;setLoading(true);setError('');async function load(){try{if(user.employeeId!==null){const p=await api<Profile>('/employees/me');if(active)setProfile(p);}else{const h=await api<AccountEvent[]>('/account/history');if(active)setHistory(h);}}catch(e){if(active)setError(e instanceof Error?e.message:'Nie udało się pobrać profilu.');}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[user.id,user.employeeId,revision]);
+ useEffect(()=>{
+ /**
+  * Przełączam własny profil na sekcję wydanych narzędzi.
+  * Nie przyjmuję argumentów.
+  * @returns Nie zwracam wartości; ustawiam sekcję tools.
+  */
+ const tools=()=>setSection('tools');
+ /**
+  * Przełączam własny profil na ustawienia kafelków pulpitu.
+  * Nie przyjmuję argumentów.
+  * @returns Nie zwracam wartości; ustawiam sekcję dashboard.
+  */
+ const settings=()=>setSection('dashboard');window.addEventListener('open-own-tools',tools);window.addEventListener('open-profile-settings',settings);return()=>{window.removeEventListener('open-own-tools',tools);window.removeEventListener('open-profile-settings',settings);};},[]);
+ useEffect(()=>{let active=true;setLoading(true);setError('');
+ /**
+  * Wczytuję dane własnego profilu.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
+ async function load(){try{if(user.employeeId!==null){const p=await api<Profile>('/employees/me');if(active)setProfile(p);}else{const h=await api<AccountEvent[]>('/account/history');if(active)setHistory(h);}}catch(e){if(active)setError(e instanceof Error?e.message:'Nie udało się pobrać profilu.');}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[user.id,user.employeeId,revision]);
  const initials=user.displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase(),current=sections.find(s=>s.id===section)!;
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());
  const assignment=profile?.assignments.find(a=>a.validFrom<=today&&(!a.validTo||a.validTo>=today));

@@ -10,13 +10,29 @@ import { EmployeeEditForm, type EditMode } from './EmployeeEditForm';
 import { EmployeeChanges } from './EmployeeChanges';
 
 export type ProfileView='all'|'personal'|'employment'|'tools'|'organization'|'history'|'account';
+/**
+ * Buduję widok profilu pracownika i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola profile, initialProfile, user, onUpdated, view, showNotices.
+ * @returns elementy React składające się na opisany widok
+ */
 export function ProfileDetails({ profile: initialProfile, user, onUpdated,view='all',showNotices=true }: { profile: Profile; user: SessionUser; onUpdated?: (value: Profile) => void;view?:ProfileView;showNotices?:boolean }) {
   const [profile, setProfile] = useState(initialProfile);
   const [editing, setEditing] = useState<{ mode: EditMode; contractId?: number; periodId?: number } | null>(null);
   const [saved, setSaved] = useState(false);
+  /**
+   * Sprawdzam, czy aktualny widok profilu obejmuje wskazaną sekcję.
+   * @param part sekcja profilu, której widoczność sprawdzam
+   * @returns true dla widoku wszystkich sekcji lub wybranej sekcji part
+   */
   const show=(part:ProfileView)=>view==='all'||view===part;
   const editable = user.canManageEmployees && user.canViewEmployees;
   if (editing) return <><p className="eyebrow">{displayText(profile.employee.firstName)} {displayText(profile.employee.lastName)}</p><EmployeeEditForm profile={profile} mode={editing.mode} contractId={editing.contractId} periodId={editing.periodId} onCancel={() => setEditing(null)} onSaved={value => { setProfile(value); setEditing(null); setSaved(true); onUpdated?.(value); }} /></>;
+  /**
+   * Formatuję kwotę jako walutę w polskiej lokalizacji, używając przekazanego kodu waluty.
+   * @param amount kwota
+   * @param currency kod waluty
+   * @returns kwota z oznaczeniem waluty przygotowana przez Intl.NumberFormat
+   */
   const money = (amount: number, currency: string) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency }).format(amount);
   return <>
     {saved && <p className="form-success" role="status">Zapisano zmiany. Poprzednie wartości są dostępne w historii zgodnie z uprawnieniami.</p>}

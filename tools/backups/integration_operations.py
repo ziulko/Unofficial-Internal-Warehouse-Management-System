@@ -17,10 +17,28 @@ import backup
 
 class Client:
     def __init__(self, base):
+        """Przygotowuję klienta testowego dla adresu bazowego z osobnym magazynem ciasteczek i obsługą sesji HTTP.
+
+        Args:
+            base: bazowy adres API.
+
+        Returns:
+            brak wartości; przygotowuję obiekt.
+        """
         self.base = base
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def request(self, path, body=None, form=False):
+        """Wysyłam żądanie testowego API, uzupełniam CSRF dla zapisu i dekoduję odpowiedź JSON.
+
+        Args:
+            path: ścieżka pliku lub adres zasobu.
+            body: treść żądania.
+            form: flaga kodowania formularza.
+
+        Returns:
+            para: status HTTP oraz zdekodowana treść odpowiedzi.
+        """
         headers = {}
         if body is not None:
             code, csrf = self.request('/auth/csrf')
@@ -38,10 +56,28 @@ class Client:
         return response.code, value
 
     def login(self, password, user='admin'):
+        """Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+
+        Args:
+            password: hasło używane przez tę operację; nie umieszczam go w komentarzach ani logach.
+            user: bieżący użytkownik lub login.
+
+        Returns:
+            wynik odczytu lub przetworzenia danych wykonywanego w tej funkcji.
+        """
         return self.request('/auth/login', {'username':user,'password':password}, True)
 
 
 def wait(predicate, attempts=90):
+    """Ponawiam sprawdzanie warunku z przerwami i kończę oczekiwanie po sukcesie lub wyczerpaniu prób.
+
+    Args:
+        predicate: warunek sprawdzany podczas oczekiwania.
+        attempts: maksymalna liczba prób.
+
+    Returns:
+        pierwsza prawdziwa wartość zwrócona przez warunek.
+    """
     for _ in range(attempts):
         try:
             value = predicate()
@@ -52,12 +88,14 @@ def wait(predicate, attempts=90):
 
 
 def write_control_state(path, state):
-    """Publish test state without opening an agent-owned file for writing.
+    """Zapisuję nowy plik stanu i atomowo zastępuję plik należący do agenta; pozostawiam tryb 0644 wymagany do odczytu przez backend UID 10001.
 
-    The non-root Linux runner owns the directory, while the agent owns its
-    existing status files. Atomic replacement needs directory write access,
-    not permission to truncate the previous file. Keep the replacement
-    readable by the backend (UID 10001) inside the restricted directory.
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+        state: stan zapisywany przez operację.
+
+    Returns:
+        brak wartości; aktualizuję stan bez otwierania poprzedniego pliku do zapisu.
     """
     fd, name = tempfile.mkstemp(prefix='.maintenance-', suffix='.tmp', dir=path.parent)
     temporary = Path(name)
@@ -71,6 +109,13 @@ def write_control_state(path, state):
 
 
 def main():
+    """Uruchamiam izolowane laboratorium uprawnień, przerwy technicznej, kopii, odtwarzania i awaryjnego powrotu.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     prefix = 'uiwms-ops-lab-' + uuid.uuid4().hex[:8]
     sql_name, backend, agent_name = prefix+'-sql', prefix+'-backend', prefix+'-agent'
     network, volume = prefix+'-net', prefix+'-files'

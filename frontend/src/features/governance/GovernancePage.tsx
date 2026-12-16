@@ -22,10 +22,22 @@ const sections = [
  {id:'catalog',label:'Moduły i uprawnienia',description:'Katalog funkcji oraz planowane rozszerzenia.'},
  {id:'chat',label:'Komunikator',description:'Okres przechowywania wiadomości i załączników.'},
 ] as const;
+/**
+ * Buduję widok katalogu uprawnień i zasad zamówień i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola user.
+ * @returns elementy React składające się na opisany widok
+ */
 export function GovernancePage({user}:{user:SessionUser}){
  const [view,setView]=useState<string>(user.canManageAccess?'overview':'backups');
  const [data,setData]=useState<Config|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[pending,setPending]=useState(false),[dept,setDept]=useState(''),[editing,setEditing]=useState<Rule|null>(null),[poolRevision,setPoolRevision]=useState(0);
  useEffect(()=>{if(!user.canManageAccess){setData({warnings:[],modules:[],permissions:[],departments:[],pools:[],categories:[],approvers:[],rules:[],ruleApprovers:[]});return;}let active=true;api<Config>('/governance').then(d=>{if(active){setData(d);setDept(String(d.departments[0]?.id||''));}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
+ /**
+  * Obsługuję zatwierdzenie formularza katalogu uprawnień i zasad zamówień.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @param path ścieżka pliku lub adres zasobu
+  * @param body dane operacji opisane przez typ (f:FormData)=>unknown
+  * @returns Promise zakończenia operacji
+  */
  async function submit(event:FormEvent<HTMLFormElement>,path:string,body:(f:FormData)=>unknown){event.preventDefault();const form=event.currentTarget;setPending(true);setError('');setNotice('');try{await mutate('/governance/'+path,body(new FormData(form)));setData(await api<Config>('/governance'));setPoolRevision(x=>x+1);setEditing(null);form.reset();setNotice('Zapisano konfigurację.');}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać.');}finally{setPending(false);}}
  if(!data)return <><h1>Administracja</h1>{error?<p className="form-error" role="alert">{displayText(error)}</p>:<p>Ładowanie konfiguracji…</p>}</>;
  const selected=data.departments.find(d=>d.id===Number(dept));const eligible=data.permissions.filter(p=>p.delegable&&p.implemented&&data.modules.some(m=>m.code===p.moduleCode&&m.implemented&&m.active));

@@ -15,8 +15,24 @@ import org.springframework.web.servlet.HandlerMapping;
 @Order(Ordered.HIGHEST_PRECEDENCE+10)
 public class SecurityEventFilter extends OncePerRequestFilter {
     private final SecurityEventLog log;
+    /**
+     * Przygotowuję obiekt SecurityEventFilter z przekazanych danych i zależności.
+     * @param log rejestr zdarzeń bezpieczeństwa ({@code SecurityEventLog})
+     */
     public SecurityEventFilter(SecurityEventLog log){this.log=log;}
+    /**
+     * Sprawdzam, czy wskazane żądanie powinno ominąć ten filtr.
+     * @param request bieżące żądanie HTTP ({@code HttpServletRequest})
+     * @return true dla ścieżek spoza /api/v1/, które pomijam przy rejestrowaniu zdarzeń tego filtra
+     */
     @Override protected boolean shouldNotFilter(HttpServletRequest request){return !request.getRequestURI().startsWith("/api/v1/");}
+    /**
+     * Sprawdzam żądanie HTTP w filtrze i przekazuję je dalej albo zapisuję odpowiedź odrzucającą.
+     * @param request bieżące żądanie HTTP ({@code HttpServletRequest})
+     * @param response odpowiedź HTTP ({@code HttpServletResponse})
+     * @param chain łańcuch filtrów HTTP ({@code FilterChain})
+     * Nie zwracam wartości.
+     */
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws IOException,ServletException {
         var previous=SecurityEventContext.CURRENT.get();
         var state=new SecurityEventContext.State("POST".equals(request.getMethod())&&"/api/v1/auth/login".equals(request.getRequestURI()));
@@ -40,6 +56,12 @@ public class SecurityEventFilter extends OncePerRequestFilter {
             }finally{if(previous==null)SecurityEventContext.CURRENT.remove();else SecurityEventContext.CURRENT.set(previous);}
         }
     }
+    /**
+     * Normalizuję trasę HTTP do dozwolonego szablonu.
+     * @param request bieżące żądanie HTTP ({@code HttpServletRequest})
+     * @param state stan zapisywany przez operację ({@code SecurityEventContext.State})
+     * @return tekst ustalony przez metodę dla zdarzeń bezpieczeństwa
+     */
     static String route(HttpServletRequest request,SecurityEventContext.State state){
         if(state.login)return "/api/v1/auth/login";
         if("/api/v1/auth/logout".equals(request.getRequestURI()))return "/api/v1/auth/logout";
@@ -47,6 +69,11 @@ public class SecurityEventFilter extends OncePerRequestFilter {
         if(pattern!=null){String value=pattern.toString();if(value.length()<=200&&value.matches("/api/v1/[a-zA-Z0-9/{}_.:-]+"))return value;}
         return "/api/v1/{unmatched}";
     }
+    /**
+     * Ustalam kategorię zdarzenia na podstawie wyniku żądania i jego kontekstu.
+     * @param status stan operacji lub zasobu ({@code int})
+     * @return wynik operacji w postaci SecurityEventType
+     */
     static SecurityEventType classify(int status){return switch(status){
         case 400,422 -> SecurityEventType.INPUT_REJECTED;
         case 401 -> SecurityEventType.AUTH_REQUIRED;
@@ -58,6 +85,11 @@ public class SecurityEventFilter extends OncePerRequestFilter {
         case 429 -> SecurityEventType.REQUEST_THROTTLED;
         default -> status>=500?SecurityEventType.OPERATION_ERROR:null;
     };}
+    /**
+     * Ustalam dozwolony kod przyczyny zdarzenia.
+     * @param type typ elementu ({@code SecurityEventType})
+     * @return wynik operacji w postaci SecurityReason
+     */
     static SecurityReason reason(SecurityEventType type){return switch(type){
         case AUTH_LOGIN_FAILED -> SecurityReason.CREDENTIALS_REJECTED;
         case AUTH_LOGIN_SUCCEEDED -> SecurityReason.AUTHENTICATED;
@@ -78,6 +110,12 @@ public class SecurityEventFilter extends OncePerRequestFilter {
         case SECURITY_EVENTS_VIEWED -> SecurityReason.AUDIT_READ;
         default -> SecurityReason.SERVER_FAILURE;
     };}
+    /**
+     * Przypisuję poziom ważności do zdarzenia.
+     * @param type typ elementu ({@code SecurityEventType})
+     * @param status stan operacji lub zasobu ({@code int})
+     * @return tekst ustalony przez metodę dla zdarzeń bezpieczeństwa
+     */
     static String severity(SecurityEventType type,int status){
         if(status>=500)return "ERROR";
         if(Set.of(SecurityEventType.AUTH_LOGIN_FAILED,SecurityEventType.CSRF_REJECTED,SecurityEventType.ACCESS_DENIED,SecurityEventType.REQUEST_THROTTLED).contains(type))return "WARN";

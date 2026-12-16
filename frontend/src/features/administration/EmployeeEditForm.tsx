@@ -5,7 +5,17 @@ import type { Options, Profile } from './employees';
 
 export type EditMode = 'personal' | 'department' | 'contract' | 'rate' | 'employment';
 export const namePattern = String.raw`\p{L}[\p{L}\p{M}]*(?:[ '\u2019\-]\p{L}[\p{L}\p{M}]*)*`;
+/**
+ * Wyznaczam bieżący dzień w strefie Europe/Warsaw.
+ * Nie przyjmuję argumentów.
+ * @returns dzisiejsza data YYYY-MM-DD
+ */
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date());
+/**
+ * Buduję widok danych pracownika i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola profile, mode, contractId, periodId, onSaved, onCancel.
+ * @returns elementy React składające się na opisany widok
+ */
 export function EmployeeEditForm({ profile, mode, contractId, periodId, onSaved, onCancel }: { profile: Profile; mode: EditMode; contractId?: number; periodId?: number; onSaved: (profile: Profile) => void; onCancel: () => void }) {
   const [options, setOptions] = useState<Options | null>(null); const [pending, setPending] = useState(false); const [error, setError] = useState('');
   const contract = profile.contracts.find(item => item.id === contractId);
@@ -15,8 +25,24 @@ export function EmployeeEditForm({ profile, mode, contractId, periodId, onSaved,
   const rate = contract?.rates[0];
   const needsOptions = mode === 'department' || mode === 'contract';
   useEffect(() => { let active = true; if (needsOptions) api<Options>('/employees/options').then(value => { if (active) setOptions(value); }).catch(err => { if (active) setError(err.message); }); return () => { active = false; }; }, [needsOptions]);
+  /**
+   * Obsługuję zatwierdzenie formularza danych pracownika.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @returns Promise zakończenia operacji
+   */
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget); const text = (name: string) => String(data.get(name) || '').trim();
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    /**
+     * Odczytuję wskazane pole FormData i usuwam białe znaki na jego początku i końcu.
+     * @param name nazwa elementu
+     * @returns tekst pola albo pusty tekst, jeśli pola nie podano
+     */
+    const text = (name: string) => String(data.get(name) || '').trim();
+    /**
+     * Zamieniam niepusty tekst pola formularza na liczbę przez Number.
+     * @param name nazwa elementu
+     * @returns liczba, null dla pustego pola albo NaN, jeśli tekstu nie da się przeliczyć
+     */
     const number = (name: string) => text(name) ? Number(text(name)) : null;
     let path = `/employees/${profile.employee.id}`;
     let body: Record<string, unknown> = { expectedVersion: profile.employee.version };

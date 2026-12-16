@@ -9,12 +9,23 @@ const config = Object.fromEntries(readFileSync(new URL('../../../.env', import.m
 const password = config.APP_ADMIN_PASSWORD;
 assert.ok(password, 'Missing local bootstrap configuration');
 const contractNumber = '__HTTP_TEST_CONTRACT';
+/**
+ * Wykonuję SQL przez sqlcmd w kontenerze testowym, przekazując treść na standardowe wejście.
+ * @param statement polecenie SQL
+ * @returns tekst standardowego wyjścia bez zewnętrznych białych znaków; błąd procesu przerywa scenariusz
+ */
 function sql(statement) {
   return execFileSync('docker', ['exec', '-i', 'sqlserver', 'sh', '-c', 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b -h -1 -W -d uiwms_schema_test'],
     { input: `SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; ${statement}`, encoding: 'utf8' }).trim();
 }
 class Client {
   cookies = new Map();
+  /**
+   * Wykonuję żądanie dotyczące scenariusza testowego.
+   * @param path ścieżka pliku lub adres zasobu
+   * @param options opcje wywołania
+   * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+   */
   async request(path, options = {}) {
     const headers = new Headers(options.headers);
     if (this.cookies.size) headers.set('Cookie', [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '));
@@ -26,13 +37,30 @@ class Client {
     let data; try { data = JSON.parse(text); } catch { data = null; }
     return { status: response.status, data };
   }
+  /**
+   * Pobieram CSRF i wysyłam POST z formularzem lub JSON, zachowując ciasteczka klienta.
+   * @param path ścieżka pliku lub adres zasobu
+   * @param body treść żądania
+   * @returns Promise z odpowiedzią klienta request: statusem i danymi
+   */
   async post(path, body) {
     const csrf = await this.request('/auth/csrf'); assert.equal(csrf.status, 200);
     const form = body instanceof URLSearchParams;
     return this.request(path, { method: 'POST', headers: { [csrf.data.headerName]: csrf.data.token, 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
   }
+  /**
+   * Wysyłam login i hasło testowe jako formularz przez klienta z obsługą CSRF.
+   * @param username login konta
+   * @param secret wartość poufna przekazana do operacji
+   * @returns Promise z odpowiedzią żądania logowania
+   */
   async login(username = 'admin', secret = password) { return this.post('/auth/login', new URLSearchParams({ username, password: secret })); }
 }
+/**
+ * Usuwam dane scenariusza uwierzytelniania i przywracam właściciela w transakcji SQL.
+ * Nie przyjmuję argumentów.
+ * @returns tekst standardowego wyjścia polecenia porządkowania
+ */
 const cleanup = () => sql(`
   BEGIN TRANSACTION;
   UPDATE iam.company_owner SET user_id = (SELECT id FROM iam.users WHERE username = 'admin')

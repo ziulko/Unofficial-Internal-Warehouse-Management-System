@@ -8,6 +8,11 @@ import {organizationLabels} from '@/features/organization/OrganizationPage';
 import {ProfileDetails,type ProfileView} from './ProfileDetails';
 import {date,positionWarningLabels,type Profile} from './employees';
 const sections:{id:ProfileView;title:string;icon:string;hint:string}[]=[{id:'personal',title:'Informacje',icon:'user',hint:'Dane pracownika i kontakt'},{id:'employment',title:'Zatrudnienie',icon:'invoice',hint:'Okresy, stanowiska i umowy'},{id:'tools',title:'Narzędzia',icon:'warehouse',hint:'Wydania i rozliczenia zwrotów'},{id:'organization',title:'Zespół i grupy',icon:'users',hint:'Funkcja w organizacji'},{id:'account',title:'Konto i dostęp',icon:'lock',hint:'Logowanie i uprawnienia'},{id:'history',title:'Historia zmian',icon:'history',hint:'Autorzy i daty zmian'}];
+/**
+ * Buduję widok profilu pracownika i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola profile, user, onUpdated, onBack.
+ * @returns elementy React składające się na opisany widok
+ */
 export function EmployeeProfile({profile,user,onUpdated,onBack}:{profile:Profile;user:SessionUser;onUpdated:(value:Profile)=>void;onBack:()=>void}){
  const [section,setSection]=useState<ProfileView>('personal');const e=profile.employee,name=e.firstName+' '+e.lastName,initials=(e.firstName[0]+e.lastName[0]).toUpperCase(),current=sections.find(s=>s.id===section)!;
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());const assignments=profile.assignments.filter(a=>a.validFrom<=today&&(!a.validTo||a.validTo>=today));

@@ -9,13 +9,33 @@ import type {SessionUser} from '@/features/identity/auth';
 import {EmployeeForm} from './EmployeeForm';
 import {positionWarningLabels,date,type EmployeePage,type Profile} from './employees';
 import {EmployeeProfile} from './EmployeeProfile';
+/**
+ * Buduję widok pracowników i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola user.
+ * @returns elementy React składające się na opisany widok
+ */
 export function EmployeesPage({user}:{user:SessionUser}){
  const [data,setData]=useState<EmployeePage|null>(null),[profile,setProfile]=useState<Profile|null>(null),[bulk,setBulk]=useState(false),[notice,setNotice]=useState(''),[creating,setCreating]=useState(false),[page,setPage]=useState(0),[attentionOnly,setAttentionOnly]=useState(false),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[revision,setRevision]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(true),[profileLoading,setProfileLoading]=useState(false),[profileError,setProfileError]=useState(''),[targetId,setTargetId]=useState<number|null>(null);const request=useRef(0);
  useEffect(()=>{const timer=setTimeout(()=>{setPage(0);setQuery(search);},300);return()=>clearTimeout(timer);},[search]);
  useEffect(()=>{let active=true;setLoading(true);setError('');api<EmployeePage>(`/employees?page=${page}&q=${encodeURIComponent(query)}&attentionOnly=${attentionOnly}`).then(d=>{if(active){setData(d);const last=Math.max(0,Math.ceil(d.total/d.pageSize)-1);if(page>last)setPage(last);}}).catch(e=>{if(active){setData(null);setError(e.message);}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[page,revision,query,attentionOnly]);
  useEffect(()=>()=>{request.current++;},[]);
+ /**
+  * Otwieram szczegóły pracowników.
+  * @param id identyfikator zasobu objętego operacją pracowników
+  * @returns Promise zakończenia operacji
+  */
  async function open(id:number){const token=++request.current;setTargetId(id);setProfileLoading(true);setProfileError('');setProfile(null);setNotice('');try{const p=await api<Profile>('/employees/'+id);if(token===request.current)setProfile(p);}catch(e){if(token===request.current)setProfileError(e instanceof Error?e.message:'Nie udało się pobrać profilu.');}finally{if(token===request.current)setProfileLoading(false);}}
+ /**
+  * Wracam do listy i zamykam szczegóły wybranego wpisu.
+  * Nie przyjmuję argumentów.
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function back(){request.current++;setProfile(null);setTargetId(null);setProfileError('');setProfileLoading(false);setCreating(false);setError('');setRevision(r=>r+1);}
+ /**
+  * Odświeżam dane interfejsu po zapisaniu zmiany.
+  * @param p dane operacji opisane przez typ Profile
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function updated(p:Profile){setProfile(p);setData(old=>old?{...old,items:old.items.map(e=>e.id===p.employee.id?p.employee:e)}:old);}
  if(bulk)return <div className="employees-page"><div className="profile-page-heading"><span className="section-kicker">PRZYPISANIA WYMAGAJĄCE UWAGI</span><h1>Przeniesienie pracowników</h1></div><BulkPositionTransfer onCancel={()=>{setBulk(false);setRevision(r=>r+1);}} onSaved={message=>{setNotice(message);setBulk(false);setPage(0);setRevision(r=>r+1);}}/></div>;
  if(profile)return <EmployeeProfile key={profile.employee.id} profile={profile} user={user} onUpdated={updated} onBack={back}/>;

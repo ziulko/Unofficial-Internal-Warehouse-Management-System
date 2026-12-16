@@ -5,6 +5,11 @@ import type { Options, Profile } from './employees';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { namePattern } from './EmployeeEditForm';
 
+/**
+ * Buduję widok nowego pracownika i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola canManageCompensation, canCreateAccounts, canManageAccess, onSaved, onCancel.
+ * @returns elementy React składające się na opisany widok
+ */
 export function EmployeeForm({ canManageCompensation, canCreateAccounts, canManageAccess, onSaved, onCancel }: { canManageCompensation: boolean; canCreateAccounts: boolean; canManageAccess: boolean; onSaved: (profile: Profile) => void; onCancel: () => void }) {
   const [options, setOptions] = useState<Options | null>(null);
   const [error, setError] = useState('');
@@ -12,10 +17,25 @@ export function EmployeeForm({ canManageCompensation, canCreateAccounts, canMana
   const [createAccount, setCreateAccount] = useState(false);
   const [departmentId,setDepartmentId]=useState('');const [positionId,setPositionId]=useState('');
   useEffect(() => { let active = true; api<Options>('/employees/options').then(value => { if (active) setOptions(value); }).catch(err => { if (active) setError(err.message); }); return () => { active = false; }; }, []);
+  /**
+   * Obsługuję zatwierdzenie formularza nowego pracownika.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @returns Promise zakończenia operacji
+   */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    /**
+     * Odczytuję pole nowego pracownika z FormData i obcinam zewnętrzne białe znaki.
+     * @param key klucz lub identyfikator wskazanego elementu
+     * @returns tekst pola albo pusty tekst przy braku wartości
+     */
     const value = (key: string) => String(data.get(key) || '').trim();
+    /**
+     * Odczytuję opcjonalne pole formularza i zamieniam niepusty tekst na liczbę.
+     * @param key klucz lub identyfikator wskazanego elementu
+     * @returns liczba, null dla pustego pola albo NaN dla tekstu niebędącego liczbą
+     */
     const optionalNumber = (key: string) => value(key) ? Number(value(key)) : null;
     setError(''); setPending(true);
     try {

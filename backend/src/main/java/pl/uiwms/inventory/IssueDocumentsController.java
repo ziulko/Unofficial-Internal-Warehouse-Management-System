@@ -18,12 +18,36 @@ import pl.uiwms.identity.CurrentAccess;
 @RequestMapping("/api/v1/inventory/issue-documents")
 public class IssueDocumentsController {
  private final JdbcTemplate jdbc;private final CurrentAccess access;private final InventoryController inventory;
+ /**
+  * Przygotowuję obiekt IssueDocumentsController z przekazanych danych i zależności.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+  * @param inventory serwis operacji magazynowych i kontroli lokalizacji ({@code InventoryController})
+  */
  public IssueDocumentsController(JdbcTemplate jdbc,CurrentAccess access,InventoryController inventory){this.jdbc=jdbc;this.access=access;this.inventory=inventory;}
  public record Material(@Positive long productId,@NotNull @DecimalMin("0.000001") @Digits(integer=12,fraction=6) BigDecimal quantity){}
  public record Asset(@Positive long assetId,@NotNull @Pattern(regexp="[0-9a-fA-F]{16}") String expectedVersion,@Size(min=1,max=100) List<DeviceInspections.@Valid Check> kitChecks,@Size(max=1000) String comment){}
  public record Request(@NotNull UUID requestId,@Positive long locationId,@Positive Long employeeId,@NotBlank @Size(max=80) String reference,@NotNull @Size(max=50) List<@Valid Material> materials,@NotNull @Size(max=50) List<@Valid Asset> assets){}
+ /**
+  * Przygotowuję odpowiedź błędu niepoprawnych danych wejściowych.
+  * @param text tekst do przetworzenia ({@code String})
+  * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+  */
  private ResponseStatusException bad(String text){return new ResponseStatusException(HttpStatus.BAD_REQUEST,text);}
+ /**
+  * Przygotowuję błąd konfliktu stanu lub wersji rekordu.
+  * @param text tekst do przetworzenia ({@code String})
+  * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+  */
  private ResponseStatusException conflict(String text){return new ResponseStatusException(HttpStatus.CONFLICT,text);}
+ /**
+  * Odczytuję listę dokumentów wydań.
+  * Zapytania obejmują tabele: inventory.issue_document_materials, inventory.issue_document_assets, inventory.issue_documents, iam.users oraz powiązane dane.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param locationId identyfikator sektora magazynu ({@code long})
+  * @return kolekcja wyników dotyczących dokumentów wydań
+  */
  @GetMapping public Object list(Authentication auth,@RequestParam long locationId){inventory.authorizeLocation(auth,locationId,"warehouse.read");return jdbc.queryForList("""
   SELECT TOP(100) d.id,N'WYD-'+CONVERT(varchar(20),d.id) AS number,d.reference,d.created_at AS createdAt,u.display_name AS actor,
    e.first_name+N' '+e.last_name AS recipient,(SELECT COUNT(*) FROM inventory.issue_document_materials m WHERE m.document_id=d.id) AS materials,
@@ -31,7 +55,24 @@ public class IssueDocumentsController {
   FROM inventory.issue_documents d JOIN iam.users u ON u.id=d.performed_by LEFT JOIN hr.employees e ON e.id=d.employee_id
   WHERE d.location_id=? ORDER BY d.id DESC
   """,locationId);}
+ /**
+  * Odczytuję szczegóły dokumentów wydań.
+  * Zapytania obejmują tabele: inventory.issue_documents, inventory.locations, inventory.warehouses, inventory.material_returns oraz powiązane dane.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param id identyfikator zasobu objętego operacją dokumentów wydań ({@code long})
+  * @return dane operacji dokumentów wydań przeznaczone do odpowiedzi API
+  */
  @GetMapping("/{id}") public Object detail(Authentication auth,@PathVariable long id){var rows=jdbc.queryForList("SELECT location_id FROM inventory.issue_documents WHERE id=?",Long.class,id);if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);inventory.authorizeLocation(auth,rows.getFirst(),"warehouse.read");return Map.of("canReceive",Boolean.TRUE.equals(jdbc.queryForObject("SELECT iam.has_permission(?,'warehouse.stock.receive',w.department_id) FROM inventory.locations l JOIN inventory.warehouses w ON w.id=l.warehouse_id WHERE l.id=?",Boolean.class,access.user(auth).id(),rows.getFirst())),"returns",jdbc.queryForList("SELECT r.product_id AS productId,r.quantity,r.reference,r.created_at AS createdAt,u.display_name AS actor FROM inventory.material_returns r JOIN iam.users u ON u.id=r.performed_by WHERE r.document_id=? ORDER BY r.id DESC",id),"materials",jdbc.queryForList("SELECT m.product_id AS productId,m.sku,m.name,m.quantity,m.unit,p.is_returnable AS returnable,u.decimal_places AS decimals,COALESCE((SELECT SUM(r.quantity) FROM inventory.material_returns r WHERE r.document_id=m.document_id AND r.product_id=m.product_id),0) AS returned FROM inventory.issue_document_materials m JOIN inventory.products p ON p.id=m.product_id JOIN inventory.units u ON u.id=p.base_unit_id WHERE m.document_id=? ORDER BY m.product_id",id),"tools",jdbc.queryForList("SELECT a.asset_id AS assetId,a.asset_tag AS tag,a.sku,a.name,(SELECT k.item_id AS itemId,k.name,k.issued_quantity AS quantity FROM inventory.assignment_kit_items k WHERE k.assignment_id=a.assignment_id ORDER BY k.item_id FOR JSON PATH) AS kitJson,aa.kit_comment AS kitComment FROM inventory.issue_document_assets a LEFT JOIN inventory.asset_assignments aa ON aa.id=a.assignment_id WHERE a.document_id=? ORDER BY a.asset_id",id));}
+ /**
+  * Zapisuję wydanie materiałów lub narzędzi z kontrolą dostępności i odbiorcy.
+  * Zapytania obejmują tabele: inventory.products, inventory.issue_documents, inventory.assets, hr.employees oraz powiązane dane.
+  * Zmiany wykonuję w transakcji.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param input dane operacji opisane przez typ Request ({@code Request})
+  * @return dane operacji dokumentów wydań przeznaczone do odpowiedzi API
+  */
  @PostMapping @Transactional public Object issue(Authentication auth,@Valid @RequestBody Request input){
   inventory.authorizeLocation(auth,input.locationId(),"warehouse.read");inventory.authorizeLocation(auth,input.locationId(),"warehouse.stock.issue");var user=access.user(auth);
   if(input.materials().isEmpty()&&input.assets().isEmpty())throw bad("Dodaj przynajmniej jeden materiał lub narzędzie.");
@@ -53,6 +94,16 @@ public class IssueDocumentsController {
   jdbc.update("INSERT audit.events(actor_user_id,action,entity_type,entity_id,details_json) VALUES(?,'inventory.issue.document','issue_document',?,?)",user.id(),Long.toString(id),"{\"materials\":"+materials.size()+",\"tools\":"+assets.size()+",\"locationId\":"+input.locationId()+"}");return Map.of("id",id,"number",number);
  }
  public record ReturnRequest(@NotNull UUID requestId,@Positive long productId,@NotNull @DecimalMin("0.000001") @Digits(integer=12,fraction=6) BigDecimal quantity,@NotBlank @Size(max=120) String reference){}
+ /**
+  * Przyjmuję zwrot ilości z wcześniejszego wydania i ograniczam go do ilości pozostającej poza magazynem.
+  * Zapytania obejmują tabele: inventory.issue_documents, inventory.products, inventory.issue_document_materials, inventory.units oraz powiązane dane.
+  * Zmiany wykonuję w transakcji.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param id identyfikator zasobu objętego operacją dokumentów wydań ({@code long})
+  * @param input dane operacji opisane przez typ ReturnRequest ({@code ReturnRequest})
+  * @return dane operacji dokumentów wydań przeznaczone do odpowiedzi API
+  */
  @PostMapping("/{id}/returns") @Transactional public Object returnMaterial(Authentication auth,@PathVariable long id,@Valid @RequestBody ReturnRequest input){
   var places=jdbc.queryForList("SELECT location_id FROM inventory.issue_documents WHERE id=?",Long.class,id);if(places.isEmpty())throw bad("Nie znaleziono wydania.");long location=places.getFirst();inventory.authorizeLocation(auth,location,"warehouse.stock.receive");inventory.authorizeLocation(auth,location,"warehouse.read");var user=access.user(auth);
   if(jdbc.queryForList("SELECT id FROM inventory.products WITH(UPDLOCK,HOLDLOCK) WHERE id=?",Long.class,input.productId()).isEmpty())throw bad("Nie znaleziono produktu.");

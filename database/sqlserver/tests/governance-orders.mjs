@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {Client,sql} from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__gov_%';
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
@@ -21,7 +26,21 @@ try{
  let cfg=(await admin.request('/governance')).data;assert.ok(cfg.modules.length>0);
  const opts=(await admin.request('/employees/options')).data;warehouseId=opts.departments.find(d=>d.name==='Magazyn').id;const accounting=opts.departments.find(d=>d.name==='Księgowość').id;
  originalPool=cfg.pools.filter(p=>p.departmentId===warehouseId).map(p=>({code:p.code,enabled:p.enabled,delegateToHeads:p.delegateToHeads}));
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param suffix przyrostek oznaczenia
+  * @param dept identyfikator lub dane działu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @param positionId identyfikator stanowiska
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(suffix,dept,role='EMPLOYEE',positionId=null){const r=await admin.post('/employees',{firstName:'Test',lastName:suffix,hiredOn:'2026-10-01',departmentId:dept,positionId,contractTypeId:opts.contractTypes[0].id,contractNumber:'__gov_'+suffix,validFrom:'2026-10-01',account:{username:'__gov_'+suffix,role}});assert.equal(r.status,201,JSON.stringify(r.data));return r.data;}
+ /**
+  * Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+  * @param name nazwa elementu
+  * @param p dane przetwarzanego wpisu
+  * @returns przygotowana wartość c
+  */
  async function login(name,p){const c=new Client();const pwd=randomBytes(24).toString('base64url');assert.equal((await c.login('__gov_'+name,p.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:p.createdAccount.oneTimePassword,newPassword:pwd})).status,204);assert.equal((await c.login('__gov_'+name,pwd)).status,204);return c;}
  const accountingJobResult=await admin.post('/departments/'+accounting+'/positions',{name:'__gov_accounting_orderer',active:true,allowedPermissions:['orders.create','orders.read']});assert.equal(accountingJobResult.status,200);const accountingJob=accountingJobResult.data.positions.find(p=>p.name==='__gov_accounting_orderer');
  const ap=await employee('Anna',accounting,'EMPLOYEE',accountingJob.id),bp=await employee('Beata',accounting,'EMPLOYEE',accountingJob.id),hp=await employee('Kierownik',warehouseId),wp=await employee('Magazynier',warehouseId),rp=await employee('Ograniczony',warehouseId,'ADMIN');
@@ -36,6 +55,11 @@ try{
  let revision=cfg.departments.find(d=>d.id===warehouseId).revision;
  for(const code of ['compensation.manage','credentials.reset','chat.read','custom.gov_machines.operate'])assert.equal((await admin.post('/governance/pools/'+warehouseId,{expectedRevision:revision,entries:[{code,enabled:true,delegateToHeads:true}]})).status,400);
  assert.equal((await head.post('/governance/pools/'+warehouseId,{expectedRevision:revision,entries:[]})).status,403);
+ /**
+  * Odczytuję rewizję puli działu i zmieniam możliwość delegowania orders.create szefom.
+  * @param enabled docelowy stan aktywności
+  * @returns Promise z odpowiedzią zapisu puli uprawnień
+  */
  const pool=async enabled=>{cfg=(await admin.request('/governance')).data;return admin.post('/governance/pools/'+warehouseId,{expectedRevision:cfg.departments.find(d=>d.id===warehouseId).revision,entries:[{code:'orders.create',enabled:true,delegateToHeads:enabled}]});};
  assert.equal((await pool(false)).status,200);assert.equal((await head.post('/departments/'+warehouseId+'/positions',{name:'__gov_forbidden',active:true,allowedPermissions:['orders.create']})).status,403);
  assert.equal((await admin.post('/governance/pools/'+warehouseId,{expectedRevision:revision,entries:[]})).status,409);

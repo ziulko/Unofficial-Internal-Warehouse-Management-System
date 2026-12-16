@@ -11,8 +11,23 @@ import backup
 
 
 def main():
+    """Sprawdzam pełny cykl kopii i odtworzenia na fikcyjnej bazie, plikach i późniejszych zmianach źródła.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     started = time.monotonic()
     def progress(message):
+        """Wypisuję nazwę etapu testu i czas od jego rozpoczęcia bez danych dostępowych.
+
+        Args:
+            message: treść komunikatu.
+
+        Returns:
+            brak wartości; zapisuję komunikat diagnostyczny.
+        """
         print(f'[backup-lab +{time.monotonic()-started:.0f}s] {message}', flush=True)
 
     token = uuid.uuid4().hex[:12]
