@@ -19,8 +19,23 @@ public class EmployeeEditsService {
     private final CurrentAccess access;
     private final EmployeeService profiles;
     private final DepartmentsService positions;
+    /**
+     * Przygotowuję obiekt EmployeeEditsService z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     * @param profiles serwis odczytu profili pracowników ({@code EmployeeService})
+     * @param positions słownik stanowisk ({@code DepartmentsService})
+     */
     public EmployeeEditsService(JdbcTemplate jdbc, CurrentAccess access, EmployeeService profiles, DepartmentsService positions) { this.jdbc=jdbc; this.access=access; this.profiles=profiles;this.positions=positions; }
     public record Change(long id, String eventId, String action, String field, String oldValue, String newValue, String actor, LocalDateTime occurredAt, LocalDate effectiveOn) {}
+    /**
+     * Odczytuję historię danych i zatrudnienia pracownika.
+     * Zapytania obejmują tabele: hr.employee_changes, iam.users.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @return kolekcja wyników dotyczących danych i zatrudnienia pracownika
+     */
     public List<Change> history(Authentication auth, long id) {
         var user=access.user(auth);
         boolean self=user.employeeId()!=null && user.employeeId()==id;
@@ -34,6 +49,13 @@ public class EmployeeEditsService {
                 rs.getString("old_value"),rs.getString("new_value"),rs.getString("actor"),rs.getTimestamp("occurred_at").toLocalDateTime(),
                 rs.getDate("effective_on")==null?null:rs.getDate("effective_on").toLocalDate()),id,salary);
     }
+    /**
+     * Odczytuję lub przygotowuję dane wskazanego pracownika.
+     * Zapytania obejmują tabele: hr.employees.
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param version wersja rekordu lub formatu ({@code String})
+     * @return dane operacji danych i zatrudnienia pracownika przeznaczone do odpowiedzi API
+     */
     private Map<String,Object> employee(long id,String version) {
         var rows=jdbc.queryForList("SELECT * FROM hr.employees WITH (UPDLOCK,HOLDLOCK) WHERE id=?",id);
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Nie znaleziono pracownika.");
@@ -42,17 +64,47 @@ public class EmployeeEditsService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Dane zostały zmienione przez inną osobę. Otwórz profil ponownie przed zapisem.");
         return row;
     }
+    /**
+     * Odczytuję umowę wraz z danymi potrzebnymi do kontroli jej zmiany.
+     * Zapytania obejmują tabele: hr.employment_contracts.
+     * @param employee pracownik objęty operacją ({@code long})
+     * @param contract dane umowy pracownika ({@code long})
+     * @return dane operacji danych i zatrudnienia pracownika przeznaczone do odpowiedzi API
+     */
     private Map<String,Object> contractRow(long employee,long contract) {
         var rows=jdbc.queryForList("SELECT * FROM hr.employment_contracts WHERE employee_id=? AND id=?",employee,contract);
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Nie znaleziono umowy tego pracownika.");
         return rows.getFirst();
     }
+    /**
+     * Normalizuję lub formatuję datę używaną w operacji.
+     * @param value wartość wejściowa do sprawdzenia lub przekształcenia ({@code Object})
+     * @return wynik operacji w postaci LocalDate
+     */
     private LocalDate date(Object value) { return value==null?null:((java.sql.Date)value).toLocalDate(); }
+    /**
+     * Normalizuję tekst do postaci wymaganej przez operację.
+     * @param value wartość wejściowa do sprawdzenia lub przekształcenia ({@code Object})
+     * @return tekst ustalony przez metodę dla danych i zatrudnienia pracownika
+     */
     private String text(Object value) {
         if(value==null)return null;
         if(value instanceof BigDecimal n)return n.stripTrailingZeros().toPlainString();
         return value.toString();
     }
+    /**
+     * Zapisuję zmianę danych i zatrudnienia pracownika.
+     * @param event zdarzenie aplikacji lub interfejsu ({@code UUID})
+     * @param employee pracownik objęty operacją ({@code long})
+     * @param actor autor operacji ({@code long})
+     * @param action rodzaj akcji do wykonania ({@code String})
+     * @param field nazwa sprawdzanego pola ({@code String})
+     * @param before stan przed zmianą ({@code Object})
+     * @param after stan po zmianie ({@code Object})
+     * @param salary true oznacza wpis historii jako dane wynagrodzenia o ograniczonej widoczności ({@code boolean})
+     * @param effective data obowiązywania zmiany ({@code LocalDate})
+     * @return true, jeśli zapisałem różnicę w historii; false, jeśli wartości po zamianie na tekst są jednakowe
+     */
     private boolean change(UUID event,long employee,long actor,String action,String field,Object before,Object after,boolean salary,LocalDate effective) {
         if(Objects.equals(text(before),text(after)))return false;
         jdbc.update("""
@@ -61,15 +113,55 @@ public class EmployeeEditsService {
             """,event.toString(),employee,actor,action,field,text(before),text(after),salary,effective);
         return true;
     }
+    /**
+     * Wymuszam zmianę rowversion pracownika i zapisuję autora oraz rodzaj operacji w audycie.
+     * Zapytania obejmują tabele: hr.employees.
+     * @param employee pracownik objęty operacją ({@code long})
+     * @param actor autor operacji ({@code long})
+     * @param action rodzaj akcji do wykonania ({@code String})
+     * Nie zwracam wartości.
+     */
     private void finish(long employee,long actor,String action) {
         jdbc.update("UPDATE hr.employees SET first_name=first_name WHERE id=?",employee);
         jdbc.update("INSERT audit.events(actor_user_id,action,entity_type,entity_id) VALUES (?,?, 'employee',?)",actor,action,Long.toString(employee));
     }
+    /**
+     * Przygotowuję odpowiedź błędu niepoprawnych danych wejściowych.
+     * @param message treść komunikatu ({@code String})
+     * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+     */
     private ResponseStatusException bad(String message){return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
+    /**
+     * Wymagam uprawnienia do danych wynagrodzeń dla wykonywanej operacji.
+     * @param user profil bieżącego konta z aktualnymi uprawnieniami ({@code CurrentAccess.SessionUser})
+     * Nie zwracam wartości.
+     */
     private void requireSalary(CurrentAccess.SessionUser user){if(!user.canManageCompensation())throw new ResponseStatusException(HttpStatus.FORBIDDEN);}
+    /**
+     * Sprawdzam, czy wskazany dział jest aktywny.
+     * Zapytania obejmują tabele: org.departments.
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * Nie zwracam wartości.
+     */
     private void departmentActive(long id){if(jdbc.queryForObject("SELECT COUNT(*) FROM org.departments WHERE id=? AND is_active=1",Integer.class,id)==0)throw bad("Wybierz aktywny dział.");}
+    /**
+     * Wymagam aktywnego typu umowy o wskazanym identyfikatorze.
+     * Zapytania obejmują tabele: hr.contract_types.
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * Nie zwracam wartości.
+     */
     private void typeActive(long id){if(jdbc.queryForObject("SELECT COUNT(*) FROM hr.contract_types WHERE id=? AND is_active=1",Integer.class,id)==0)throw bad("Wybierz aktywny typ umowy.");}
 
+    /**
+     * Zapisuję dane osobowe pracownika po sprawdzeniu wersji i uprawnień.
+     * Zapytania obejmują tabele: hr.employment_contracts, hr.employee_departments, hr.employees, iam.users.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param input dane operacji opisane przez typ EmployeeEditsController.Personal ({@code EmployeeEditsController.Personal})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile personal(Authentication auth,long id,EmployeeEditsController.Personal input) {
         var user=access.require(auth,true);access.require(auth,false);var old=employee(id,input.expectedVersion());
@@ -92,6 +184,16 @@ public class EmployeeEditsService {
         }
         return profiles.profile(auth,id);
     }
+    /**
+     * Zapisuję awans lub przeniesienie od wskazanej daty, zamykając poprzednie główne przypisanie i rejestrując różnice w historii.
+     * Zapytania obejmują tabele: hr.employment_periods, hr.employee_departments, org.departments.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param input dane operacji opisane przez typ EmployeeEditsController.Department ({@code EmployeeEditsController.Department})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile department(Authentication auth,long id,EmployeeEditsController.Department input) {
         var user=access.require(auth,true);access.require(auth,false);var employee=employee(id,input.expectedVersion());departmentActive(input.departmentId());
@@ -122,6 +224,16 @@ public class EmployeeEditsService {
         return profiles.profile(auth,id);
     }
 
+    /**
+     * Zamykam stawki wynagrodzenia.
+     * Zapytania obejmują tabele: hr.compensation_rates.
+     * @param employee pracownik objęty operacją ({@code long})
+     * @param contract dane umowy pracownika ({@code long})
+     * @param end koniec okresu lub okna technicznego ({@code LocalDate})
+     * @param user profil bieżącego konta z aktualnymi uprawnieniami ({@code CurrentAccess.SessionUser})
+     * @param event zdarzenie aplikacji lub interfejsu ({@code UUID})
+     * @return true, jeśli zamknąłem przynajmniej jedną stawkę na datę końca umowy; false, jeśli nie było czego zmieniać
+     */
     private boolean closeRates(long employee,long contract,LocalDate end,CurrentAccess.SessionUser user,UUID event) {
         if(end==null)return false;
         if(jdbc.queryForObject("SELECT COUNT(*) FROM hr.compensation_rates WHERE contract_id=? AND valid_from>?",Integer.class,contract,end)>0)throw bad("Umowa nie może kończyć się przed początkiem zapisanej stawki.");
@@ -133,6 +245,17 @@ public class EmployeeEditsService {
         }
         return !rates.isEmpty();
     }
+    /**
+     * Odczytuję lub zapisuję dane umowy pracownika.
+     * Zapytania obejmują tabele: hr.employment_periods, hr.employment_contracts, hr.compensation_rates, hr.contract_types.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param contractId identyfikator umowy ({@code Long})
+     * @param input dane operacji opisane przez typ EmployeeEditsController.ContractInput ({@code EmployeeEditsController.ContractInput})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile contract(Authentication auth,long id,Long contractId,EmployeeEditsController.ContractInput input) {
         var user=access.require(auth,true);access.require(auth,false);var employee=employee(id,input.expectedVersion());typeActive(input.contractTypeId());
@@ -174,6 +297,17 @@ public class EmployeeEditsService {
         return profiles.profile(auth,id);
     }
 
+    /**
+     * Przygotowuję albo zapisuję stawkę wynagrodzenia pracownika.
+     * Zapytania obejmują tabele: hr.compensation_rates.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param contractId identyfikator umowy ({@code long})
+     * @param input dane operacji opisane przez typ EmployeeEditsController.RateInput ({@code EmployeeEditsController.RateInput})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile rate(Authentication auth,long id,long contractId,EmployeeEditsController.RateInput input) {
         var user=access.require(auth,false);requireSalary(user);employee(id,input.expectedVersion());
@@ -205,6 +339,17 @@ public class EmployeeEditsService {
         return profiles.profile(auth,id);
     }
 
+    /**
+     * Zapisuję okres zatrudnienia, zachowując możliwość powrotu pracownika po przerwie.
+     * Zapytania obejmują tabele: hr.employment_periods, hr.employment_contracts, hr.employee_departments, hr.employees.
+     * Zmiany wykonuję w transakcji.
+     * Przed operacją sprawdzam wymagany zakres dostępu.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param id identyfikator zasobu objętego operacją danych i zatrudnienia pracownika ({@code long})
+     * @param periodId identyfikator okresu zatrudnienia ({@code Long})
+     * @param input dane operacji opisane przez typ EmployeeEditsController.Employment ({@code EmployeeEditsController.Employment})
+     * @return wynik operacji w postaci EmployeesController.Profile
+     */
     @Transactional
     public EmployeesController.Profile employment(Authentication auth,long id,Long periodId,EmployeeEditsController.Employment input){
         var user=access.require(auth,true);access.require(auth,false);employee(id,input.expectedVersion());

@@ -17,7 +17,23 @@ $containers=[Collections.Generic.List[string]]::new()
 $networkCreated=$false;$volumeCreated=$false;$locationChanged=$false
 $variables=@('UIWMS_TEST_SQL_CONTAINER','UIWMS_TEST_BACKEND_CONTAINER','UIWMS_TEST_BACKEND_URL','UIWMS_TEST_ENV_FILE','UIWMS_TEST_PROXY_URL','UIWMS_TEST_FRONTEND_CONTAINER')
 $previous=@{};foreach($name in $variables){$previous[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
+<#
+.SYNOPSIS
+Generuję losowe hasło wyłącznie dla jednorazowego laboratorium.
+.DESCRIPTION
+Nie przyjmuję argumentów. Używam 32 losowych bajtów, Base64 i przyrostka zgodnego z polityką SQL.
+.OUTPUTS
+System.String. Hasło wykorzystywane przez konta testowe tego uruchomienia.
+#>
 function New-LabSecret { [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))+'!aA1' }
+<#
+.SYNOPSIS
+Uruchamiam kontener laboratorium i rejestruję jego identyfikator do późniejszego sprzątania.
+.PARAMETER Arguments
+Argumenty przekazywane bezpośrednio do docker run, zawierające nazwę, obraz i opcje kontenera testowego.
+.OUTPUTS
+Brak wartości. Dodaję rozpoznane identyfikatory kontenerów do listy zasobów tego laboratorium; błąd Dockera przerywa skrypt.
+#>
 function Start-LabContainer([string[]]$Arguments){
     $result=& docker run @Arguments
     $exitCode=$LASTEXITCODE

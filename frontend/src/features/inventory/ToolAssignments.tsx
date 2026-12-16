@@ -6,14 +6,47 @@ interface Assignment{id:number;assetId:number;employeeId:number;employeeNumber:s
 interface Page{items:Assignment[];total:number;pageSize:number;summary:{active:number;returned:number;withDifferences:number;total:number}}
 interface Item{itemId:number;name:string;issued:number;returned:number|null;missingAtReturn:number|null;consumable:boolean;serialNumber:string|null;currentGood:number|null;currentExpected:number|null;source:string}
 interface Detail{assignment:Assignment;items:Item[]}
+/**
+ * Formatuję termin narzędzia w Europe/Warsaw; brak strefy w wejściu traktuję jako UTC.
+ * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+ * @returns polski opis daty i godziny albo Brak danych dla pustej wartości
+ */
 function date(value:string|null){return value?new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value)?value:value+'Z').toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'}):'Brak danych';}
+/**
+ * Dobieram etykietę wydania na podstawie daty zwrotu i informacji o różnicach.
+ * @param a pierwszy porównywany obiekt lub profil wykonawcy
+ * @returns U pracownika bez daty zwrotu, Zwrócone z różnicami przy brakach albo Zwrócone
+ */
 function state(a:Assignment){return !a.returnedAt?'U pracownika':a.hasDifferences?'Zwrócone z różnicami':'Zwrócone';}
+/**
+ * Buduję widok narzędzi wydanych pracownikom i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola employeeId, locationId.
+ * @returns elementy React składające się na opisany widok
+ */
 export function ToolAssignments({employeeId,locationId}:{employeeId?:number;locationId?:string}){
  const [contactBusy,setContactBusy]=useState(false),[contactNotice,setContactNotice]=useState('');
  const [requests]=useState(()=>new Map<string,string>());
+ /**
+  * Wysyłam wybrany rodzaj przypomnienia do odbiorcy narzędzi.
+  * @param id identyfikator zasobu objętego operacją narzędzi wydanych pracownikom
+  * @param message treść komunikatu
+  * @returns Promise zakończenia operacji
+  */
  async function contact(id:number,message:boolean){const key=id+':'+message;const nonce=requests.get(key)||crypto.randomUUID();requests.set(key,nonce);setContactBusy(true);setContactNotice('');try{if(message){const result=await AssignmentContactActions.openConversation(id,nonce);requests.delete(key);window.dispatchEvent(new CustomEvent('open-chat-channel',{detail:result.channelId}));}else{await AssignmentContactActions.sendNotification(id,nonce);requests.delete(key);setContactNotice('Powiadomienie zostało wysłane.');window.dispatchEvent(new Event('notifications-updated'));}}catch(e){setContactNotice(e instanceof Error?e.message:'Nie udało się wysłać przypomnienia.');}finally{setContactBusy(false);}}
  const [recipients,setRecipients]=useState<Map<number,string>>(()=>new Map()),[bulkBusy,setBulkBusy]=useState(false),[bulkKind,setBulkKind]=useState<'NOTIFICATION'|'MESSAGE'>('NOTIFICATION'),[bulkResults,setBulkResults]=useState<{employeeId:number;sent:boolean;message:string}[]>([]),[bulkError,setBulkError]=useState(''),[bulkRequest,setBulkRequest]=useState<string|null>(null);
+ /**
+  * Zmieniam zaznaczenie odbiorcy zbiorowego przypomnienia.
+  * @param id identyfikator zasobu objętego operacją narzędzi wydanych pracownikom
+  * @param name nazwa elementu
+  * @param checked stan zaznaczenia pola
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function toggleRecipient(id:number,name:string,checked:boolean){setRecipients(old=>{const next=new Map(old);if(checked)next.set(id,name);else next.delete(id);return next;});setBulkRequest(null);setBulkResults([]);setBulkError('');}
+ /**
+  * Wysyłam zbiorowe przypomnienia, zachowując oddzielny zakres danych każdego odbiorcy.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function bulkSend(){const requestId=bulkRequest||crypto.randomUUID();setBulkRequest(requestId);setBulkBusy(true);setBulkError('');setBulkResults([]);try{const result=await mutate<{results:{employeeId:number;sent:boolean;message:string}[]}>('/inventory/assignments/reminders',{locationId:Number(locationId),employeeIds:[...recipients.keys()],kind:bulkKind,requestId});setBulkResults(result.results);window.dispatchEvent(new Event('notifications-updated'));}catch(e){setBulkError(e instanceof Error?e.message:'Nie udało się wysłać przypomnień. Ponów z tym samym wyborem.');}finally{setBulkBusy(false);}}
  const warehouse=employeeId===undefined;
  const [data,setData]=useState<Page|null>(null),[q,setQ]=useState(''),[status,setStatus]=useState(warehouse?'OPEN':'ALL'),[page,setPage]=useState(0),[selected,setSelected]=useState<number|null>(null),[detail,setDetail]=useState<Detail|null>(null),[error,setError]=useState(''),[detailError,setDetailError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);

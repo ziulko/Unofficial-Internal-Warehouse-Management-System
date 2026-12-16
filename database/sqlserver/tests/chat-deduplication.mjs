@@ -3,22 +3,84 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {Client,sql,baseUrl,backendContainer} from './http-client.mjs';
+/**
+ * Odkładam dalszy krok testu o wskazaną liczbę milisekund.
+ * @param ms czas oczekiwania w milisekundach
+ * @returns Promise<void> rozwiązywany po upływie ms
+ */
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+/**
+ * Obliczam sumę SHA-256 przekazanej zawartości.
+ * @param bytes bajty dokumentu
+ * @returns szesnastkowa suma SHA-256 zawartości
+ */
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+/**
+ * Ponawiam odczyt do spełnienia warunku albo przekroczenia limitu prób.
+ * @param check funkcja sprawdzająca oczekiwany stan przy kolejnym odpytywaniu
+ * @param label etykieta elementu
+ * @returns Promise zakończenia operacji
+ */
 async function until(check,label){for(let n=0;n<40;n++){if(await check())return;await pause(250);}assert.fail(label);}
+/**
+ * Przygotowuję załącznik do wywołania testowego.
+ * @param id identyfikator zasobu objętego operacją scenariusza testowego
+ * @param bytes bajty dokumentu
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function file(id,bytes){assert.match(id,/^[a-f0-9-]{36}$/i);execFileSync('docker',['exec','-i',backendContainer,'sh','-c','cat > /app/uploads/chat/'+id.toLowerCase()],{input:bytes});}
+/**
+ * Sprawdzam obecność pliku UUID w katalogu załączników kontenera backendu.
+ * @param id identyfikator zasobu objętego operacją scenariusza testowego
+ * @returns true po udanym test -f; false po błędzie polecenia, również gdy pliku nie ma
+ */
 function exists(id){assert.match(id,/^[a-f0-9-]{36}$/i);try{execFileSync('docker',['exec',backendContainer,'sh','-c','test -f /app/uploads/chat/'+id.toLowerCase()]);return true;}catch{return false;}}
+/**
+ * Listuję fizyczne pliki katalogu załączników w kontenerze backendu.
+ * Nie przyjmuję argumentów.
+ * @returns Set nazw plików bez pustych wpisów
+ */
 function physicalIds(){return new Set(execFileSync('docker',['exec',backendContainer,'sh','-c','ls -1 /app/uploads/chat'],{encoding:'utf8'}).trim().split(/\s+/).filter(Boolean));}
+/**
+ * Odczytuję identyfikator współdzielonego pliku przypisanego do wskazanego załącznika.
+ * @param attachment dane załącznika
+ * @returns tekst UUID blob_id zapisany małymi literami
+ */
 const blob=attachment=>sql(`SELECT CONVERT(varchar(36),blob_id) FROM messaging.attachments WHERE id='${attachment}'`).toLowerCase();
+/**
+ * Zliczam rekordy współdzielonych plików o wskazanym SHA-256.
+ * @param hash suma kontrolna danych
+ * @returns liczba rekordów messaging.file_blobs pasujących do hasha
+ */
 const count=hash=>Number(sql(`SELECT COUNT(*) FROM messaging.file_blobs WHERE sha256='${hash}'`));
+/**
+ * Wysyłam wiadomość i pliki jako multipart z CSRF oraz identyfikatorem ponowienia clientId.
+ * @param client klient testowego API
+ * @param channel identyfikator rozmowy
+ * @param uploads wybrane załączniki
+ * @param body treść żądania
+ * @param clientId identyfikator elementu po stronie interfejsu
+ * @returns Promise z odpowiedzią klienta testowego, obejmującą status i dane
+ */
 async function send(client,channel,uploads,body='',clientId=randomUUID()){
  const csrf=(await client.request('/auth/csrf')).data;
  const form=new FormData();form.append('payload',new Blob([JSON.stringify({body,clientId})],{type:'application/json'}));
  for(const upload of uploads)form.append('files',new Blob([upload.bytes],{type:upload.type||'application/octet-stream'}),upload.name);
  return client.request('/chat/channels/'+channel+'/messages',{method:'POST',headers:{[csrf.headerName]:csrf.token},body:form});
 }
+/**
+ * Pobieram załącznik przez HTTP z ciasteczkami wskazanego klienta testowego.
+ * @param client klient testowego API
+ * @param attachment dane załącznika
+ * @returns Promise<Response> z pełną odpowiedzią, aby test mógł sprawdzić status i bajty pliku
+ */
 async function download(client,attachment){return fetch(baseUrl+'/api/v1/chat/attachments/'+attachment,{headers:{Cookie:[...client.cookies].map(([k,v])=>k+'='+v).join('; ')}});}
 const users=[];
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){
  sql(`IF OBJECT_ID('messaging.tr_dedup_test_failure','TR') IS NOT NULL DROP TRIGGER messaging.tr_dedup_test_failure;`);
  if(!users.length)return;

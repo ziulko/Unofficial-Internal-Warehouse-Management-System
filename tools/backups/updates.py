@@ -16,16 +16,48 @@ SHA = re.compile(r'^[a-f0-9]{40}$')
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """Blokuję przekierowanie HTTP, aby token prywatnego repozytorium nie trafił do innego adresata.
+
+        Args:
+            req: żądanie HTTP przed przekierowaniem.
+            fp: strumień odpowiedzi HTTP.
+            code: kod elementu lub wynik operacji.
+            msg: opis statusu HTTP.
+            headers: nagłówki HTTP.
+            newurl: adres proponowanego przekierowania.
+
+        Returns:
+            None, czyli odmowa automatycznego przekierowania.
+        """
         return None  # Never forward a private-repository credential to another origin.
 
 
 class DiscoveryError(Exception):
     def __init__(self, code):
+        """Przygotowuję stan obiektu z przekazanych argumentów.
+
+        Args:
+            code: kod elementu lub wynik operacji.
+
+        Returns:
+            brak wartości; przygotowuję obiekt.
+        """
         self.code = code
         super().__init__(code)
 
 
 def github_json(repository, endpoint, token='', optional=False):
+    """Odczytuję JSON ze stałego API GitHub, przekazując token wyłącznie w nagłówku i blokując przekierowania do innych adresów.
+
+    Args:
+        repository: repozytorium w formacie właściciel/nazwa.
+        endpoint: ścieżka endpointu API.
+        token: token wymagany przez wywoływany mechanizm.
+        optional: flaga dopuszczająca brak zasobu.
+
+    Returns:
+        dokument JSON, opcjonalnie None dla dopuszczonego 404; pozostałe błędy zamieniam na DiscoveryError.
+    """
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise DiscoveryError('invalid_configuration')
     headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'UIWMS-update-scaffold',
@@ -49,6 +81,14 @@ def github_json(repository, endpoint, token='', optional=False):
 
 
 def image_metadata(container):
+    """Odczytuję etykiety obrazu faktycznie przypisanego do wskazanego kontenera.
+
+    Args:
+        container: nazwa kontenera SQL.
+
+    Returns:
+        wersja, commit, stan lokalnych zmian i identyfikator obrazu.
+    """
     try:
         state = backup.inspect(container)
         labels = backup.inspect(state['Image'])['Config'].get('Labels') or {}
@@ -60,11 +100,27 @@ def image_metadata(container):
 
 
 def local_version():
+    """Odczytuję metadane aktualnych obrazów backendu i frontendu.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        słownik obu komponentów wdrożenia.
+    """
     return {'backend': image_metadata(os.environ.get('BACKUP_BACKEND', 'uiwms-backend-1')),
             'frontend': image_metadata(os.environ.get('UPDATE_FRONTEND', 'uiwms-frontend-1'))}
 
 
 def compare(local, remote_sha):
+    """Porównuję commity komponentów i stan zmian lokalnych ze wskazanym commitem zdalnym.
+
+    Args:
+        local: metadane lokalnego wdrożenia.
+        remote_sha: commit odczytany ze zdalnego repozytorium.
+
+    Returns:
+        same, different, unknown, mixed_versions albo local_changes.
+    """
     parts = [local.get('backend', {}), local.get('frontend', {})]
     # A Git SHA alone cannot identify uncommitted source code baked into an image.
     if any(str(part.get('sourceDirty')).lower() == 'true' for part in parts):
@@ -77,6 +133,17 @@ def compare(local, remote_sha):
 
 
 def discover(settings, local, token='', fetch=github_json):
+    """Sprawdzam konfigurację integracji i porównuję lokalne obrazy z gałęzią oraz wydaniem GitHub, rozwiązując tag do rzeczywistego commita.
+
+    Args:
+        settings: ustawienia mechanizmu.
+        local: metadane lokalnego wdrożenia.
+        token: token wymagany przez wywoływany mechanizm.
+        fetch: funkcja odczytująca zdalne dane.
+
+    Returns:
+        stan sprawdzenia i porównania wersji; integracja nie instaluje aktualizacji.
+    """
     result = {'mode': 'scaffold', 'installationAvailable': False, 'local': local,
               'repository': settings.get('repository', REPOSITORY), 'branch': settings.get('branch', 'main'),
               'checkedAt': dt.datetime.now(dt.timezone.utc).isoformat(), 'branchComparison': 'unknown',
@@ -110,6 +177,16 @@ def discover(settings, local, token='', fetch=github_json):
 
 
 def tick(control, read, write):
+    """Odbieram zlecenie sprawdzenia wersji, odczytuję opcjonalny token z prywatnego pliku i zapisuję wynik porównania; nie instaluję aktualizacji.
+
+    Args:
+        control: katalog sterujący agenta.
+        read: funkcja odczytująca stan.
+        write: funkcja zapisująca dokument JSON w katalogu sterującym.
+
+    Returns:
+        brak wartości; wykonuję potrzebne operacje i zapisuję ich stan.
+    """
     settings = read('updates-settings.json', DEFAULTS)
     request = Path(control) / 'update-check.request.json'
     if not request.exists():
@@ -126,6 +203,15 @@ def tick(control, read, write):
 
 
 def initialize(read, write):
+    """Uzupełniam ustawienia sprawdzania aktualizacji i odświeżam tożsamość lokalnych obrazów, resetując wynik porównania z repozytorium.
+
+    Args:
+        read: funkcja odczytująca stan.
+        write: funkcja zapisująca dokument JSON w katalogu sterującym.
+
+    Returns:
+        brak wartości; inicjalizuję stan na dysku.
+    """
     if not read('updates-settings.json'):
         write('updates-settings.json', DEFAULTS)
     # Refresh the local identity after a rebuild, even while remote discovery is disabled.

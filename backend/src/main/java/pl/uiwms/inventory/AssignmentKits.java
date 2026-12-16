@@ -6,8 +6,26 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 public final class AssignmentKits {
+ /**
+  * Przygotowuję obiekt AssignmentKits z przekazanych danych i zależności.
+  */
  private AssignmentKits(){}
+ /**
+  * Przygotowuję odpowiedź błędu niepoprawnych danych wejściowych.
+  * @param text tekst do przetworzenia ({@code String})
+  * @return wyjątek HTTP z kodem i komunikatem błędu do zgłoszenia przez wywołującego
+  */
  private static ResponseStatusException bad(String text){return new ResponseStatusException(HttpStatus.BAD_REQUEST,text);}
+ /**
+  * Sprawdzam ilości przekazywanego wyposażenia i zapisuję migawkę zestawu oraz komentarz w konkretnym wydaniu.
+  * Zapytania obejmują tabele: inventory.asset_kit_items, inventory.asset_assignments.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param assignment przypisanie pracownika lub narzędzia ({@code long})
+  * @param asset egzemplarz narzędzia ({@code long})
+  * @param checks lista kontrolna wyposażenia ({@code List<DeviceInspections.Check>})
+  * @param comment uwagi do wykonywanej operacji ({@code String})
+  * Nie zwracam wartości.
+  */
  public static void capture(JdbcTemplate jdbc,long assignment,long asset,List<DeviceInspections.Check> checks,String comment){
   var items=jdbc.queryForList("SELECT * FROM inventory.asset_kit_items WHERE asset_id=? ORDER BY id",asset);
   var selected=selections(checks);if(checks!=null&&checks.size()!=items.size())throw bad("Wczytaj pełną listę elementów do wydania.");
@@ -16,9 +34,29 @@ public final class AssignmentKits {
   }
   jdbc.update("UPDATE inventory.asset_assignments SET kit_comment=? WHERE id=?",comment,assignment);
  }
+ /**
+  * Zamieniam kontrolki zestawu na mapę ilości z kluczami id: lub name: i odrzucam powtórzenie tego samego klucza.
+  * @param checks lista kontrolna wyposażenia ({@code List<DeviceInspections.Check>})
+  * @return mapa kluczy elementów na ich zaznaczone ilości; dla null zwracam pustą mapę
+  */
  public static Map<String,Integer> selections(List<DeviceInspections.Check> checks){var result=new HashMap<String,Integer>();if(checks!=null)for(var c:checks){String key=c.itemId()==null?"name:"+c.name():"id:"+c.itemId();if(result.putIfAbsent(key,c.goodQuantity())!=null)throw bad("Element został zaznaczony więcej niż raz.");}return result;}
+ /**
+  * Odczytuję i usuwam zaznaczoną ilość z mapy, najpierw po id elementu, a przy braku po jego nazwie.
+  * @param values liczby zaznaczonych elementów zestawu indeksowane kluczem elementu ({@code Map<String, Integer>})
+  * @param id identyfikator zasobu objętego operacją zestawu wydanego pracownikowi ({@code long})
+  * @param name nazwa elementu ({@code Object})
+  * @return usunięta z mapy ilość elementu albo null, jeśli nie znaleziono ani id, ani nazwy
+  */
  private static Integer take(Map<String,Integer> values,long id,Object name){Integer value=values.remove("id:"+id);return value==null?values.remove("name:"+name):value;}
  public record ReturnPlan(List<DeviceInspections.Check> totalChecks,Long assignmentId,String comparison){}
+ /**
+  * Porównuję kontrolę zwrotu z migawką wydania i wyliczam plan stanu zestawu; ta metoda nie zapisuje jeszcze zwrotu w bazie.
+  * Zapytania obejmują tabele: inventory.asset_assignments, inventory.assignment_kit_items, inventory.asset_kit_items.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param asset egzemplarz narzędzia ({@code long})
+  * @param checks lista kontrolna wyposażenia ({@code List<DeviceInspections.Check>})
+  * @return ReturnPlan z całkowitymi ilościami sprawnymi, identyfikatorem wydania i porównaniem JSON; dla starego wydania bez migawki comparison jest null
+  */
  public static ReturnPlan returning(JdbcTemplate jdbc,long asset,List<DeviceInspections.Check> checks){
   var assignments=jdbc.queryForList("SELECT id FROM inventory.asset_assignments WHERE asset_id=? AND returned_at IS NULL",Long.class,asset);if(assignments.isEmpty())throw bad("Urządzenie nie ma otwartego wydania.");long assignment=assignments.getFirst();var issued=jdbc.queryForList("SELECT * FROM inventory.assignment_kit_items WHERE assignment_id=? ORDER BY item_id",assignment);
   if(issued.isEmpty())return new ReturnPlan(checks,assignment,null); // Older assignments have no trustworthy snapshot.

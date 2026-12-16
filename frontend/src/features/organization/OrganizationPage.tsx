@@ -8,7 +8,20 @@ interface Department {isMember:boolean;id:number;name:string;boardUserId:number|
 interface Group {id:number;departmentId:number;name:string;purpose:string|null;type:string;active:boolean;version:string;leaderEmployeeId:number;leader:string;leaderEligible:boolean;canEdit:boolean;canEditMembers:boolean;members:{id:number;name:string;eligible:boolean}[]}
 interface BoardRemoval{id:number;targetUserId:number;target:string;requester:string;reason:string;status:string;requestedAt:string;decidedAt:string|null;decidedBy:string|null}
 interface Overview {revision:number;canManageBoard:boolean;canManageSupervision:boolean;canRequestBoardRemoval:boolean;boardRemovalRequests:BoardRemoval[];owner:{userId:number;name:string;onBoard:boolean}|null;board:Appointment[];departments:Department[];groups:Group[]}
+/**
+ * Dobieram polską formę rzeczownika przez Intl.PluralRules i łączę ją z liczbą.
+ * @param n liczba używana do obliczenia lub formatowania
+ * @param one funkcja zwrotna wywoływana przy e
+ * @param few forma rzeczownika dla polskiej kategorii few
+ * @param many forma rzeczownika dla polskiej kategorii many
+ * @returns liczba oraz forma one, few albo many przekazana przez wywołującego
+ */
 function countLabel(n:number,one:string,few:string,many:string){const form=new Intl.PluralRules('pl').select(n);return `${n} ${form==='one'?one:form==='few'?few:many}`;}
+/**
+ * Buduję widok organizacji firmy i grup i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola initialDepartmentId.
+ * @returns elementy React składające się na opisany widok
+ */
 export function OrganizationPage({initialDepartmentId}:{initialDepartmentId?:number}){
  const groupsPanel=useRef<HTMLElement>(null);
  const [removalTarget,setRemovalTarget]=useState<Appointment|null>(null),[reason,setReason]=useState(''),[ownerRemoval,setOwnerRemoval]=useState<Appointment|null>(null),[ownerDecision,setOwnerDecision]=useState<BoardRemoval|null>(null);
@@ -18,9 +31,31 @@ export function OrganizationPage({initialDepartmentId}:{initialDepartmentId?:num
  const selected=data?.departments.find(d=>d.id===Number(dept));const canRoster=!!selected&&(selected.canManageHeads||selected.canManageGroups||data!.groups.some(g=>g.departmentId===selected.id&&g.canEditMembers));
  useEffect(()=>{let active=true;setPeople([]);if(dept&&canRoster)api<Person[]>('/organization/people?departmentId='+dept).then(p=>{if(active)setPeople(p);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[dept,canRoster]);
  useEffect(()=>{let active=true;if(data?.canManageBoard)api<Person[]>('/organization/people').then(p=>{if(active)setBoardPeople(p);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[data?.canManageBoard]);
+ /**
+  * Obsługuję wybraną akcję dla organizacji firmy i grup.
+  * @param path ścieżka pliku lub adres zasobu
+  * @param body dane operacji opisane przez typ unknown
+  * @returns Promise zakończenia operacji
+  */
  async function action(path:string,body:unknown){setPending(true);setError('');setNotice('');try{await mutate('/organization/'+path,body);setData(await api<Overview>('/organization'));setEditing(null);setCreating(false);setRemovalTarget(null);setOwnerRemoval(null);setOwnerDecision(null);setReason('');setNotice(path==='board-removals'?'Wniosek przekazano właścicielowi. Do zatwierdzenia funkcja członka zarządu pozostaje bez zmian.':'Zapisano decyzję. Uprawnienia techniczne kont pozostają zarządzane oddzielnie.');window.dispatchEvent(new Event('organization-updated'));}catch(e){setError(e instanceof Error?e.message:'Nie udało się zapisać.');try{setData(await api<Overview>('/organization'));}catch{/* Keep the action error. */}}finally{setPending(false);}}
+ /**
+  * Obsługuję powołanie w zakresie organizacji firmy i grup.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @param kind rodzaj operacji lub zasobu
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function appointment(event:FormEvent<HTMLFormElement>,kind:string){event.preventDefault();const f=new FormData(event.currentTarget);void action('appointments',{employeeId:Number(f.get('employeeId')),kind,departmentId:kind==='DEPARTMENT_HEAD'?Number(dept):null,enabled:true,expectedRevision:data!.revision});}
+ /**
+  * Usuwam skład zarządu.
+  * @param b drugi porównywany obiekt
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function removeBoard(b:Appointment){if(!data)return;if(b.userId===data.owner?.userId)void action('owner-board',{enabled:false,expectedRevision:data.revision});else void action('appointments',{employeeId:b.employeeId,kind:'BOARD_MEMBER',enabled:false,expectedRevision:data.revision});}
+ /**
+  * Zapisuję konfigurację i skład grupy.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+  */
  function groupSave(event:FormEvent<HTMLFormElement>){event.preventDefault();const f=new FormData(event.currentTarget);const ids=[...f.keys()].filter(k=>k.startsWith('member-')).map(k=>Number(k.slice(7)));if(editing&&!editing.canEdit){void action('groups/'+editing.id+'/members',{memberIds:ids,expectedVersion:editing.version});return;}void action('groups'+(editing?'/'+editing.id:''),{departmentId:Number(dept),name:f.get('name'),purpose:f.get('purpose')||null,type:f.get('type'),leaderEmployeeId:Number(f.get('leader')),active:f.has('active'),memberIds:ids,expectedVersion:editing?.version});}
  if(!data)return <><h1>Organizacja</h1>{error?<p className="form-error" role="alert">{displayText(error)}</p>:<p>Ładowanie struktury…</p>}</>;
  const members=[...people];for(const m of editing?.members||[])if(!members.some(p=>p.id===m.id))members.push({id:m.id,name:m.name,userId:null});

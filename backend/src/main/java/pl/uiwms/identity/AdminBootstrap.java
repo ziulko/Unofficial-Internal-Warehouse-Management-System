@@ -16,11 +16,25 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AdminBootstrap implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final String url, username, password, adminPassword;
+    /**
+     * Przygotowuję obiekt AdminBootstrap z przekazanych danych i zależności.
+     * @param encoder mechanizm haszowania i weryfikacji haseł ({@code PasswordEncoder})
+     * @param url adres połączenia z bazą ({@code String})
+     * @param username login konta ({@code String})
+     * @param password hasło używane przez tę operację; nie umieszczam go w komentarzach ani logach ({@code String})
+     * @param adminPassword hasło inicjalizowanego administratora ({@code String})
+     */
     public AdminBootstrap(PasswordEncoder encoder, @Value("${spring.datasource.url}") String url,
         @Value("${spring.flyway.user}") String username, @Value("${spring.flyway.password}") String password,
         @Value("${APP_ADMIN_PASSWORD}") String adminPassword) {
         this.encoder = encoder; this.url = url; this.username = username; this.password = password; this.adminPassword = adminPassword;
     }
+    /**
+     * Wykonuję czynność uruchamianą przy starcie komponentu.
+     * Zapytania obejmują tabele: iam.users, iam.roles.
+     * @param args argumenty wywołania ({@code ApplicationArguments})
+     * Nie zwracam wartości.
+     */
     @Override
     public void run(ApplicationArguments args) {
         var source = new DriverManagerDataSource(url, username, password);

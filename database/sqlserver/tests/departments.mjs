@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { Client,sql } from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @e TABLE(id BIGINT PRIMARY KEY);INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__dept_contract_%';
  DECLARE @u TABLE(id BIGINT PRIMARY KEY);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__dept_%';
@@ -17,9 +22,23 @@ function cleanup(){sql(`BEGIN TRANSACTION;
 try{
  cleanup();const admin=new Client();assert.equal((await admin.login()).status,204);
  const options=(await admin.request('/employees/options')).data;const [a,b]=[options.departments.find(d=>d.name==='Księgowość'),options.departments.find(d=>d.name==='Magazyn')];
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param suffix przyrostek oznaczenia
+  * @param dept identyfikator lub dane działu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @param positionId identyfikator stanowiska
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(suffix,dept,role='EMPLOYEE',positionId=null){
   const created=await admin.post('/employees',{firstName:'Test',lastName:suffix,hiredOn:'2026-10-01',departmentId:dept,positionId,contractTypeId:options.contractTypes[0].id,contractNumber:`__dept_contract_${suffix}`,validFrom:'2026-10-01',account:{username:`__dept_${suffix}`,role}});assert.equal(created.status,201);return created.data;
  }
+ /**
+  * Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+  * @param suffix przyrostek oznaczenia
+  * @param profile dane profilu pracownika
+  * @returns przygotowana wartość c
+  */
  async function login(suffix,profile){const c=new Client();const initial=profile.createdAccount.oneTimePassword;assert.equal((await c.login(`__dept_${suffix}`,initial)).status,204);const password=randomBytes(24).toString('base64url');assert.equal((await c.post('/account/password',{currentPassword:initial,newPassword:password})).status,204);assert.equal((await c.login(`__dept_${suffix}`,password)).status,204);return c;}
  const headProfile=await employee('head',a.id);const workerProfile=await employee('worker',a.id);const foreignProfile=await employee('foreign',b.id);const restrictedProfile=await employee('restricted',a.id,'ADMIN');
  sql(`INSERT iam.user_roles(user_id,role_id,department_id) SELECT u.id,r.id,${a.id} FROM iam.users u CROSS JOIN iam.roles r WHERE u.username='__dept_head' AND r.code='DEPARTMENT_HEAD';
@@ -55,9 +74,21 @@ try{
  assert.equal(sql("SELECT CONVERT(int,iam.has_permission("+uid+",'"+rule.code+"',"+a.id+"))"),'0','New assignment must await head approval');
  let approval=(await head.request('/departments/'+a.id)).data.members.find(m=>m.employeeId===workerProfile.employee.id);
  assert.equal(approval.accessApproved,false);
+ /**
+  * Oczekuję na powiadomienie spełniające warunek scenariusza.
+  * @param client klient testowego API
+  * @param kind rodzaj operacji lub zasobu
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @returns przygotowana wartość n
+  */
  async function waitForNotice(client,kind,id){for(let i=0;i<35;i++){const n=(await client.request('/notifications')).data.items.find(n=>n.targetKind===kind&&n.targetAssignmentId===id);if(n)return n;await new Promise(r=>setTimeout(r,1000));}assert.fail('Expected department notification '+kind);}
  const pendingNotice=await waitForNotice(head,'DEPARTMENT_ACCESS_PENDING',approval.assignmentId);assert.equal(pendingNotice.targetDepartmentId,a.id);assert.equal(pendingNotice.sender,'System');
  assert.ok(!(await foreign.request('/notifications')).data.items.some(n=>n.id===pendingNotice.id));assert.ok(!(await worker.request('/notifications')).data.items.some(n=>n.id===pendingNotice.id));
+ /**
+  * Zliczam powiadomienia o oczekującym zatwierdzeniu konkretnego przypisania pracownika.
+  * Nie przyjmuję argumentów.
+  * @returns tekst wyniku COUNT z zapytania SQL
+  */
  const pendingCount=()=>sql(`SELECT COUNT(*) FROM workspace.notifications WHERE target_assignment_id=${approval.assignmentId} AND target_kind='DEPARTMENT_ACCESS_PENDING'`);
  assert.equal(pendingCount(),'1');
 

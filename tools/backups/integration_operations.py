@@ -17,10 +17,28 @@ import backup
 
 class Client:
     def __init__(self, base):
+        """Przygotowuję klienta testowego dla adresu bazowego z osobnym magazynem ciasteczek i obsługą sesji HTTP.
+
+        Args:
+            base: bazowy adres API.
+
+        Returns:
+            brak wartości; przygotowuję obiekt.
+        """
         self.base = base
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def request(self, path, body=None, form=False):
+        """Wysyłam żądanie testowego API, uzupełniam CSRF dla zapisu i dekoduję odpowiedź JSON.
+
+        Args:
+            path: ścieżka pliku lub adres zasobu.
+            body: treść żądania.
+            form: flaga kodowania formularza.
+
+        Returns:
+            para: status HTTP oraz zdekodowana treść odpowiedzi.
+        """
         headers = {}
         if body is not None:
             code, csrf = self.request('/auth/csrf')
@@ -38,10 +56,28 @@ class Client:
         return response.code, value
 
     def login(self, password, user='admin'):
+        """Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+
+        Args:
+            password: hasło używane przez tę operację; nie umieszczam go w komentarzach ani logach.
+            user: bieżący użytkownik lub login.
+
+        Returns:
+            wynik odczytu lub przetworzenia danych wykonywanego w tej funkcji.
+        """
         return self.request('/auth/login', {'username':user,'password':password}, True)
 
 
 def wait(predicate, attempts=90):
+    """Ponawiam sprawdzanie warunku z przerwami i kończę oczekiwanie po sukcesie lub wyczerpaniu prób.
+
+    Args:
+        predicate: warunek sprawdzany podczas oczekiwania.
+        attempts: maksymalna liczba prób.
+
+    Returns:
+        pierwsza prawdziwa wartość zwrócona przez warunek.
+    """
     for _ in range(attempts):
         try:
             value = predicate()
@@ -52,12 +88,14 @@ def wait(predicate, attempts=90):
 
 
 def write_control_state(path, state):
-    """Publish test state without opening an agent-owned file for writing.
+    """Zapisuję nowy plik stanu i atomowo zastępuję plik należący do agenta; pozostawiam tryb 0644 wymagany do odczytu przez backend UID 10001.
 
-    The non-root Linux runner owns the directory, while the agent owns its
-    existing status files. Atomic replacement needs directory write access,
-    not permission to truncate the previous file. Keep the replacement
-    readable by the backend (UID 10001) inside the restricted directory.
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+        state: stan zapisywany przez operację.
+
+    Returns:
+        brak wartości; aktualizuję stan bez otwierania poprzedniego pliku do zapisu.
     """
     fd, name = tempfile.mkstemp(prefix='.maintenance-', suffix='.tmp', dir=path.parent)
     temporary = Path(name)
@@ -70,7 +108,58 @@ def write_control_state(path, state):
         temporary.unlink(missing_ok=True)
 
 
+def prepare_lab_control(control):
+    """Wyłączam automatyczny harmonogram wyłącznie w prywatnym katalogu laboratorium.
+
+    Args:
+        control: istniejący katalog sterujący nowego, izolowanego testu.
+
+    Returns:
+        brak wartości; zapisuję ustawienia przed uruchomieniem agenta, aby pora
+        wykonania testu nie uruchomiła dodatkowej kopii i przerwy technicznej.
+    """
+    write_control_state(control / 'settings.json', {
+        'version': 0, 'enabled': False, 'time': '00:00', 'zone': 'Europe/Warsaw',
+        'windowMinutes': 60, 'keepCount': 14,
+    })
+
+
+def require_login(client, password, expected_status=204, user='admin'):
+    """Sprawdzam status logowania bez wypisywania hasła, ciasteczek i treści odpowiedzi.
+
+    Args:
+        client: klient HTTP izolowanego laboratorium.
+        password: hasło testowe przekazywane wyłącznie do żądania logowania.
+        expected_status: oczekiwany status, również 503 w próbie blokady logowania.
+        user: login konta testowego.
+
+    Returns:
+        brak wartości przy zgodnym statusie; przy błędzie zgłaszam RuntimeError
+        ze statusami HTTP i dozwolonymi flagami publicznego stanu przerwy.
+    """
+    status, _ = client.login(password, user)
+    if status == expected_status:
+        return
+    active = admin_allowed = 'unknown'
+    try:
+        code, state = client.request('/system/maintenance')
+        if code == 200 and isinstance(state, dict):
+            active = state.get('active') if isinstance(state.get('active'), bool) else 'unknown'
+            admin_allowed = state.get('adminAllowed') if isinstance(state.get('adminAllowed'), bool) else 'unknown'
+    except Exception:
+        pass
+    raise RuntimeError(f'Lab login: expected HTTP {expected_status}, received HTTP {status}; '
+                       f'maintenance.active={active}, maintenance.adminAllowed={admin_allowed}')
+
+
 def main():
+    """Uruchamiam izolowane laboratorium uprawnień, przerwy technicznej, kopii, odtwarzania i awaryjnego powrotu.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     prefix = 'uiwms-ops-lab-' + uuid.uuid4().hex[:8]
     sql_name, backend, agent_name = prefix+'-sql', prefix+'-backend', prefix+'-agent'
     network, volume = prefix+'-net', prefix+'-files'
@@ -78,6 +167,7 @@ def main():
     saved = dict(os.environ)
     with backup.workspace() as work:
         control = work/'control';control.mkdir()
+        prepare_lab_control(control)
         files = work/'backups';files.mkdir()
         key = work/'operator.backup-key';key.write_bytes(secrets.token_bytes(32))
         sa, app, password = (secrets.token_urlsafe(24)+'!aA1' for _ in range(3))
@@ -108,7 +198,7 @@ def main():
             base='http://127.0.0.1:'+port
             wait(lambda:urllib.request.urlopen(base+'/actuator/health',timeout=3).status==200)
             limited=Client(base)
-            assert limited.login(password)[0]==204
+            require_login(limited, password)
             assert limited.request('/operations')[0]==403  # ADMIN has no implicit backup rights.
             # Keep at least one actual attachment in the snapshot.
             blob_id=str(uuid.uuid4());blob=b'operations-lab-attachment'
@@ -125,7 +215,7 @@ def main():
             containers.append(backup.docker(*args,'uiwms-backup-agent').decode().strip())
             wait(lambda:(control/'agent.json').exists())
             client=Client(base)
-            assert client.login(password)[0]==204
+            require_login(client, password)
             code,panel=client.request('/operations');assert code==200 and panel['online'],(code,panel)
             code,update=client.request('/operations/updates');assert code==200 and update['mode']=='scaffold'
             assert update['installationAvailable'] is False
@@ -135,16 +225,16 @@ def main():
             assert client.request('/operations/updates/install',{})[0]==501
             assert not (control/'pending.json').exists()
             backup.sql(sql_name,"USE uiwms_schema_test; DECLARE @u bigint; INSERT iam.users(username,display_name) VALUES('ops.viewer',N'Lab viewer'); SET @u=SCOPE_IDENTITY(); INSERT iam.credentials(user_id,password_hash,must_change_password) SELECT @u,password_hash,0 FROM iam.credentials WHERE user_id=(SELECT id FROM iam.users WHERE username='admin');")
-            viewer=Client(base);assert viewer.login(password,'ops.viewer')[0]==204
+            viewer=Client(base);require_login(viewer, password, user='ops.viewer')
             assert viewer.request('/operations/updates')[0]==403
             # Simulate the remaining part of a midnight maintenance window.
             state=json.loads((control/'maintenance.json').read_text());state.update(active=True,adminAllowed=False,epoch=uuid.uuid4().hex,endsAt='2099-01-01T00:00:00+00:00')
             write_control_state(control/'maintenance.json',state)
             assert client.request('/auth/me')[0]==503
-            assert client.login(password)[0]==503
+            require_login(client, password, expected_status=503)
             state['adminAllowed']=True;write_control_state(control/'maintenance.json',state)
-            assert client.login(password)[0]==204
-            assert viewer.login(password,'ops.viewer')[0]==503
+            require_login(client, password)
+            require_login(viewer, password, expected_status=503, user='ops.viewer')
             assert client.request('/operations')[0]==200
             state['active']=False;write_control_state(control/'maintenance.json',state)
             # Wrong password and missing confirmation cannot enqueue anything.

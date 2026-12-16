@@ -13,8 +13,39 @@ if(process.argv[2]==='cleanup'){
 }else{
  execFileSync(process.execPath,['database/sqlserver/tests/ui-preview.mjs','prepare'],{stdio:'inherit'});
  const root=new Client();assert.equal((await root.login()).status,204);const admin=new Client();assert.equal((await admin.login('__ui_preview_admin','PreviewOnly!Warehouse2026')).status,204);const worker=new Client();assert.equal((await worker.login('__ui_preview_worker','PreviewOnly!Warehouse2026')).status,204);const employee=(await worker.request('/auth/me')).data.employeeId;
- const ctx=(await admin.request('/inventory/context')).data,loc=ctx.locations.find(l=>l.canReceive).id,pcs=ctx.units.find(u=>u.code==='PCS').id,kg=ctx.units.find(u=>u.code==='KG').id,bag=ctx.units.find(u=>u.code==='BAG').id,attr=code=>ctx.definitions.find(d=>d.code===code).id,category=code=>ctx.categories.find(c=>c.code===code).id;
+ const ctx=(await admin.request('/inventory/context')).data,loc=ctx.locations.find(l=>l.canReceive).id,pcs=ctx.units.find(u=>u.code==='PCS').id,kg=ctx.units.find(u=>u.code==='KG').id,bag=ctx.units.find(u=>u.code==='BAG').id,
+ /**
+  * Wyszukuję definicję atrybutu produktu po kodzie w wczytanym katalogu.
+  * @param code kod elementu lub wynik operacji
+  * @returns identyfikator znalezionej definicji atrybutu
+  */
+ attr=code=>ctx.definitions.find(d=>d.code===code).id,
+ /**
+  * Wyszukuję kategorię produktu po kodzie w wczytanym katalogu.
+  * @param code kod elementu lub wynik operacji
+  * @returns identyfikator znalezionej kategorii
+  */
+ category=code=>ctx.categories.find(c=>c.code===code).id;
+ /**
+  * Tworzę przykładowy wariant produktu z jednostką, atrybutami i przelicznikami do podglądu UI.
+  * @param sku kod produktu
+  * @param name nazwa elementu
+  * @param family rodzina produktów
+  * @param cat kategoria produktu
+  * @param attributes atrybuty wariantu produktu
+  * @param kind rodzaj operacji lub zasobu
+  * @param unit jednostka miary
+  * @param conversions przeliczniki jednostek
+  * @returns Promise z danymi nowego produktu
+  */
  async function product(sku,name,family,cat,attributes,kind='MATERIAL',unit=pcs,conversions=[]){const r=await admin.post('/inventory/products',{sku:'__ui_inv_'+sku,name,family,brand:'Marka przykładowa',categoryId:cat,baseUnitId:unit,kind,description:'Fikcyjne dane do podglądu interfejsu.',active:true,attributes,conversions});assert.equal(r.status,200,JSON.stringify(r.data));return r.data;}
+ /**
+  * Przygotowuję przyjęcie produktów używanych w scenariuszu.
+  * @param p dane przetwarzanego wpisu
+  * @param quantity ilość produktu lub elementu zestawu
+  * @param assets egzemplarze narzędzi
+  * @returns Promise zakończenia operacji
+  */
  async function receipt(p,quantity,assets=[]){const r=await admin.post('/inventory/receipts',{requestId:randomUUID(),productId:p.id,locationId:loc,quantity,reference:'Dostawa TEST / podgląd',assets});assert.equal(r.status,200,JSON.stringify(r.data));}
  for(const [suffix,color,qty]of[['green','Zielona','80'],['red','Czerwona','60'],['white','Biała','120']]){const p=await product('gk_'+suffix,'Płyta GK '+color.toLowerCase()+' 12,5 mm','Płyty gipsowo-kartonowe',category('GK'),[{attributeId:attr('COLOR'),textValue:color},{attributeId:attr('THICKNESS_MM'),numberValue:'12.5'},{attributeId:attr('WIDTH_MM'),numberValue:'1200'},{attributeId:attr('LENGTH_MM'),numberValue:'2600'}]);await receipt(p,qty);}
  const screw=await product('screw','Wkręt czarny do drewna 3,5 × 45 mm','Wkręty',category('SCREWS'),[{attributeId:attr('PURPOSE'),textValue:'Drewno / płyty GK'},{attributeId:attr('COLOR'),textValue:'Czarny'},{attributeId:attr('COATING'),textValue:'Fosfatowany'},{attributeId:attr('DIAMETER_MM'),numberValue:'3.5'},{attributeId:attr('LENGTH_MM'),numberValue:'45'}]);await receipt(screw,'2400');

@@ -10,6 +10,15 @@ import backup
 
 
 def atomic(path, value):
+    """Zapisuję dokument JSON przez plik tymczasowy i atomową podmianę.
+
+    Args:
+        path: ścieżka pliku lub adres zasobu.
+        value: wartość wejściowa do sprawdzenia lub przekształcenia.
+
+    Returns:
+        brak wartości; aktualizuję dokument na dysku.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(value), 'utf-8')
@@ -17,11 +26,30 @@ def atomic(path, value):
 
 
 def db_id(container, database):
+    """Odczytuję trwały identyfikator bazy, aby nie pomylić jej podczas odzyskiwania.
+
+    Args:
+        container: nazwa kontenera SQL.
+        database: nazwa bazy danych.
+
+    Returns:
+        identyfikator wskazanej bazy.
+    """
     return backup.sql(container, f'SET NOCOUNT ON; SELECT ISNULL(DB_ID({backup.literal(database)}),0);')
 
 
 def clone_volume(source, target, image):
     # source/target are resolved Docker volume names, never supplied filesystem paths.
+    """Kopiuję zawartość nazwanego wolumenu do nowego wolumenu pomocniczego.
+
+    Args:
+        source: źródło danych.
+        target: miejsce docelowe lub wskazany zasób.
+        image: obraz kontenera.
+
+    Returns:
+        brak wartości; tworzę kopię danych wolumenu.
+    """
     if source == target:
         raise ValueError('Refusing to overwrite the source volume')
     script = """import os,shutil
@@ -44,6 +72,15 @@ for root,dirs,files in os.walk(target):
 
 
 def healthy(backend, timeout=180):
+    """Oczekuję na dostępność endpointu health wskazanego backendu w zadanym limicie czasu.
+
+    Args:
+        backend: nazwa kontenera backendu.
+        timeout: limit oczekiwania w sekundach.
+
+    Returns:
+        wynik potwierdzający dostępność albo błąd przekroczenia limitu.
+    """
     for _ in range(timeout // 3):
         try:
             state = backup.inspect(backend)
@@ -58,6 +95,15 @@ def healthy(backend, timeout=180):
 
 
 def rollback(journal_path, helper_image):
+    """Odczytuję dziennik odzyskiwania i przywracam poprzednie powiązania bazy oraz plików, sprawdzając tożsamość zasobów.
+
+    Args:
+        journal_path: ścieżka dziennika odzyskiwania.
+        helper_image: obraz pomocniczy używany przy odtwarzaniu.
+
+    Returns:
+        wynik awaryjnego powrotu do poprzedniego stanu.
+    """
     path = Path(journal_path)
     state = json.loads(path.read_text('utf-8'))
     container, database = state['sqlContainer'], backup.identifier(state['database'])
@@ -84,12 +130,34 @@ def rollback(journal_path, helper_image):
 
 
 def replace_live(args, archive, expected_id, control):
+    """Rezerwuję blokadę źródła i uruchamiam kontrolowane odtworzenie działającej aplikacji.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+        archive: plik archiwum kopii.
+        expected_id: oczekiwany identyfikator kopii, chroniący wybór archiwum.
+        control: katalog sterujący agenta.
+
+    Returns:
+        wynik odtworzenia wraz z informacją o dzienniku odzyskiwania.
+    """
     with backup.source_lock(args):
         return replace_locked(args, archive, expected_id, control)
 
 
 def replace_locked(args, archive, expected_id, control):
     # First prove recoverability without touching the live system.
+    """Sprawdzam kopię, zabezpieczam obecny stan, przełączam bazę i pliki oraz sprawdzam backend; przy błędzie próbuję wycofać operację.
+
+    Args:
+        args: argumenty operacji: baza, kontenery, klucz, konfiguracja i katalog kopii.
+        archive: plik archiwum kopii.
+        expected_id: oczekiwany identyfikator kopii, chroniący wybór archiwum.
+        control: katalog sterujący agenta.
+
+    Returns:
+        wynik odtworzenia lub opis awarii wymagającej obsługi.
+    """
     validation = copy.copy(args)
     validation.command, validation.archive, validation.expected_id = 'restore', str(archive), expected_id
     validation.output, validation.keep = str(backup.ROOT / '.local/recovery'), True
@@ -188,6 +256,13 @@ def replace_locked(args, archive, expected_id, control):
 
 
 def main():
+    """Odczytuję argumenty konsoli i uruchamiam wskazaną operację odzyskiwania danych.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['restore','rollback','release'])
     parser.add_argument('--archive')

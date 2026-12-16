@@ -10,6 +10,11 @@ export interface Profile {
   compensationVisible: boolean;
   createdAccount: { username: string; oneTimePassword: string | null } | null;
 }
+/**
+ * Formatuję datę kalendarzową pracownika, przyjmując lokalne południe dla podanej daty.
+ * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+ * @returns data w polskim formacie albo Brak danych dla null lub pustego tekstu
+ */
 export function date(value: string | null) { return value ? new Intl.DateTimeFormat('pl-PL').format(new Date(`${value}T12:00:00`)) : 'Brak danych'; }
 
 export const positionWarningLabels:Record<string,string>={PENDING_ACCESS:'Prawa stanowiska oczekują na zatwierdzenie przez szefa działu',NO_POSITION:'Brak stanowiska',INACTIVE_POSITION:'Stanowisko dezaktywowane - nie nadaje uprawnień',RETIRED_POSITION:'Stanowisko wycofane z nowych przypisań - zachowuje uprawnienia',INACTIVE_DEPARTMENT:'Dział jest nieaktywny'};

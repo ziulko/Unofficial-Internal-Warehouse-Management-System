@@ -1,6 +1,16 @@
 // Isolated backend (18080), database (uiwms_schema_test) and upload volume only.
 import assert from 'node:assert/strict';import{randomUUID,randomBytes,createHash}from'node:crypto';import{execFileSync}from'node:child_process';import{Client,sql,baseUrl,backendContainer}from'./http-client.mjs';
+/**
+ * Odkładam dalszy krok testu o wskazaną liczbę milisekund.
+ * @param ms czas oczekiwania w milisekundach
+ * @returns Promise<void> rozwiązywany po upływie ms
+ */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__msg[_]%';
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
@@ -9,11 +19,33 @@ function cleanup(){sql(`BEGIN TRANSACTION;
  DELETE audit.events WHERE actor_user_id IN(SELECT id FROM @u) OR(entity_type='chat' AND entity_id IN(SELECT CONVERT(nvarchar(100),id) FROM @c));DELETE hr.employee_changes WHERE employee_id IN(SELECT id FROM @e) OR actor_user_id IN(SELECT id FROM @u);
  DELETE iam.user_permission_overrides WHERE user_id IN(SELECT id FROM @u);DELETE iam.user_roles WHERE user_id IN(SELECT id FROM @u);DELETE iam.credentials WHERE user_id IN(SELECT id FROM @u);DELETE iam.users WHERE id IN(SELECT id FROM @u);
  DELETE hr.compensation_rates WHERE contract_id IN(SELECT id FROM hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e));DELETE hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employee_departments WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employment_periods WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employees WHERE id IN(SELECT id FROM @e);COMMIT;`);}
+/**
+ * Wysyłam testową wiadomość multipart z opcjonalnym tokenem CSRF.
+ * @param c przetwarzany wpis lub klient
+ * @param id identyfikator zasobu objętego operacją scenariusza testowego
+ * @param body treść żądania
+ * @param files pliki objęte operacją
+ * @param clientId identyfikator elementu po stronie interfejsu
+ * @param csrf flaga lub token ochrony CSRF
+ * @returns Promise z odpowiedzią klienta testowego ze statusem i danymi
+ */
 async function send(c,id,body='',files=[],clientId=randomUUID(),csrf=true){const f=new FormData();f.append('payload',new Blob([JSON.stringify({body,clientId})],{type:'application/json'}));for(const file of files)f.append('files',new Blob([file.bytes]),file.name);const token=csrf?(await c.request('/auth/csrf')).data:null;return c.request('/chat/channels/'+id+'/messages',{method:'POST',headers:token?{[token.headerName]:token.token}:{},body:f});}
+/**
+ * Pobieram załącznik przez HTTP z ciasteczkami wskazanego klienta testowego.
+ * @param c przetwarzany wpis lub klient
+ * @param id identyfikator zasobu objętego operacją scenariusza testowego
+ * @returns Promise<Response> z pełną odpowiedzią, aby test mógł sprawdzić status i bajty pliku
+ */
 async function download(c,id){return fetch(baseUrl+'/api/v1/chat/attachments/'+id,{headers:{Cookie:[...c.cookies].map(([k,v])=>k+'='+v).join('; ')}});}
 let originalDays=30;
 try{
  cleanup();const root=new Client();assert.equal((await root.login()).status,204);const settings=(await root.request('/chat/settings')).data;originalDays=settings.retentionDays;const opts=(await root.request('/employees/options')).data;
+ /**
+  * Przygotowuję osobę do operacji scenariusza testowego.
+  * @param name nazwa elementu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  async function person(name,role='EMPLOYEE'){const r=await root.post('/employees',{firstName:'Chat',lastName:'Test'+name,departmentId:opts.departments.find(d=>d.name==='Magazyn').id,hiredOn:'2026-10-01',contractTypeId:opts.contractTypes[0].id,contractNumber:'__msg_'+name,validFrom:'2026-10-01',account:{username:'__msg_'+name,role}});assert.equal(r.status,201);const c=new Client(),password=randomBytes(20).toString('base64url')+'!aA1';assert.equal((await c.login('__msg_'+name,r.data.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:r.data.createdAccount.oneTimePassword,newPassword:password})).status,204);assert.equal((await c.login('__msg_'+name,password)).status,204);return{c,user:r.data.createdAccount.userId,employee:r.data.employee.id,password,login:'__msg_'+name};}
  const a=await person('Alpha'),b=await person('Beta'),c=await person('Gamma'),d=await person('Admin','ADMIN');
  assert.equal((await new Client().request('/chat/channels')).status,401);assert.equal((await a.c.request('/chat/settings')).status,403);assert.equal((await a.c.request('/chat/context')).data.canUseEcho,false);

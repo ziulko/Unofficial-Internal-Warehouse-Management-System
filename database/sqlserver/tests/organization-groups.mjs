@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';import {randomBytes} from 'node:crypto';import {Client,sql} from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__org_contract_%';DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__org_%';DECLARE @g TABLE(id bigint);INSERT @g SELECT id FROM org.work_groups WHERE name LIKE '__org_%';
  DELETE org.department_supervision WHERE board_user_id IN(SELECT id FROM @u);DELETE org.work_group_members WHERE group_id IN(SELECT id FROM @g);DELETE org.work_groups WHERE id IN(SELECT id FROM @g);
@@ -9,12 +14,41 @@ function cleanup(){sql(`BEGIN TRANSACTION;
  DELETE hr.compensation_rates WHERE contract_id IN(SELECT id FROM hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e));DELETE hr.employment_contracts WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employee_departments WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employment_periods WHERE employee_id IN(SELECT id FROM @e);DELETE hr.employees WHERE id IN(SELECT id FROM @e);COMMIT;`);}
 try{
  cleanup();const admin=new Client();assert.equal((await admin.login()).status,204);const options=(await admin.request('/employees/options')).data;const a=options.departments.find(d=>d.name==='Magazyn').id,b=options.departments.find(d=>d.name==='Księgowość').id;assert.ok(options.departments.some(d=>d.name==='Administracja'));
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param name nazwa elementu
+  * @param dept identyfikator lub dane działu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @param account dane konta użytkownika
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(name,dept=a,role='EMPLOYEE',account=true){const r=await admin.post('/employees',{firstName:'Test',lastName:name,hiredOn:'2026-10-01',departmentId:dept,contractTypeId:options.contractTypes[0].id,contractNumber:'__org_contract_'+name,validFrom:'2026-10-01',account:account?{username:'__org_'+name,role}:null});assert.equal(r.status,201);return r.data;}
+ /**
+  * Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+  * @param name nazwa elementu
+  * @param p dane przetwarzanego wpisu
+  * @returns przygotowana wartość c
+  */
  async function login(name,p){const c=new Client(),pwd=randomBytes(24).toString('base64url');assert.equal((await c.login('__org_'+name,p.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:p.createdAccount.oneTimePassword,newPassword:pwd})).status,204);assert.equal((await c.login('__org_'+name,pwd)).status,204);return c;}
  const ba=await employee('Boarda'),bb=await employee('Boardb',b),ha=await employee('Heada'),hb=await employee('Headb',b),lp=await employee('Leader'),mp=await employee('Member'),fp=await employee('Foreign',b),rp=await employee('Restricted',a,'ADMIN'),nc=await employee('Noaccount',a,'EMPLOYEE',false);
  const boardA=await login('Boarda',ba),boardB=await login('Boardb',bb),headA=await login('Heada',ha),headB=await login('Headb',hb),leader=await login('Leader',lp),member=await login('Member',mp),foreign=await login('Foreign',fp),restricted=await login('Restricted',rp);
  sql(`INSERT iam.user_permission_overrides(user_id,permission_code,effect,reason,assigned_by) SELECT ${rp.createdAccount.userId},'access.manage','DENY',N'Organization test',id FROM iam.users WHERE username='admin';`);
- const overview=c=>c.request('/organization');async function appoint(c,employeeId,kind,departmentId=null,enabled=true){const d=(await overview(c)).data;return c.post('/organization/appointments',{employeeId,kind,departmentId,enabled,expectedRevision:d.revision});}
+ /**
+  * Pobieram widok organizacji jako wskazany klient testowy.
+  * @param c przetwarzany wpis lub klient
+  * @returns Promise z odpowiedzią /organization ze statusem i danymi
+  */
+ const overview=c=>c.request('/organization');
+ /**
+  * Pobieram rewizję organizacji i wysyłam powołanie lub odwołanie wskazanego pracownika.
+  * @param c przetwarzany wpis lub klient
+  * @param employeeId identyfikator pracownika
+  * @param kind rodzaj operacji lub zasobu
+  * @param departmentId identyfikator działu
+  * @param enabled docelowy stan aktywności
+  * @returns Promise z odpowiedzią zapisu powołania
+  */
+ async function appoint(c,employeeId,kind,departmentId=null,enabled=true){const d=(await overview(c)).data;return c.post('/organization/appointments',{employeeId,kind,departmentId,enabled,expectedRevision:d.revision});}
  assert.equal((await new Client().request('/organization')).status,401);assert.equal((await member.request('/organization/people')).status,403);assert.equal((await appoint(restricted,ba.employee.id,'BOARD_MEMBER')).status,403);assert.equal((await appoint(admin,nc.employee.id,'BOARD_MEMBER')).status,400);
  let r=await appoint(admin,ba.employee.id,'BOARD_MEMBER');assert.equal(r.status,200,JSON.stringify(r.data));assert.equal((await appoint(admin,bb.employee.id,'BOARD_MEMBER')).status,200);
  let me=(await boardA.request('/auth/me')).data;assert.equal(me.organizationLevel,'BOARD_MEMBER');assert.equal(me.role,'USER');for(const flag of ['canViewEmployees','canReadCompensation','canManageCompensation','canResetPasswords','canManageAccess'])assert.equal(me[flag],false);

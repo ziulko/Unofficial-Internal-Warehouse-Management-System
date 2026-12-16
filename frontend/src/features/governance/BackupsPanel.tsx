@@ -5,12 +5,32 @@ interface Archive {id:string;file:string;createdAt?:string;actor?:string;databas
 interface Settings {version:number;enabled:boolean;time:string;windowMinutes:number;keepCount:number;deferredSlot?:string;changedBy?:string}
 interface Operation {id?:string;status?:string;type?:string;message?:string;finishedAt?:string;actor?:{name:string}}
 interface Panel {online:boolean;maintenance:{active:boolean;adminAllowed:boolean;endsAt:string};settings:Settings;catalog:{items:Archive[]};job:Operation;history:{items:Operation[]};permissions:{create:boolean;restore:boolean;configure:boolean}}
+/**
+ * Formatuję datę kopii w lokalnej strefie przeglądarki.
+ * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+ * @returns polski opis daty i godziny albo Brak danych, jeśli wartości nie podano
+ */
 const date=(value?:string)=>value?new Date(value).toLocaleString('pl-PL'):'Brak danych';
 const labels:Record<string,string>={passed:'Pełna walidacja zakończona',integrity_only:'Integralność poprawna, wymaga próby odtworzenia',failed:'Walidacja nieudana',queued:'W kolejce',running:'W trakcie',interrupted:'Operacja przerwana'};
+/**
+ * Buduję widok kopii i odzyskiwania i wiążę jego dane z obsługą dostępnych akcji.
+ * Nie przyjmuję argumentów.
+ * @returns elementy React składające się na opisany widok
+ */
 export function BackupsPanel(){
  const [data,setData]=useState<Panel>(),[error,setError]=useState(''),[notice,setNotice]=useState(''),[tab,setTab]=useState('archives'),[selection,setSelection]=useState<Archive>(),[action,setAction]=useState(''),[pending,setPending]=useState(false);
+ /**
+  * Wczytuję dane kopii i odzyskiwania.
+  * Nie przyjmuję argumentów.
+  * @returns Promise zakończenia operacji
+  */
  async function load(){try{setData(await api<Panel>('/operations'));}catch(e){setError(e instanceof Error?e.message:'Nie mogę odczytać stanu kopii.');}}
  useEffect(()=>{void load();const id=setInterval(()=>void load(),5000);return()=>clearInterval(id);},[]);
+ /**
+  * Obsługuję zatwierdzenie formularza kopii i odzyskiwania.
+  * @param event zdarzenie aplikacji lub interfejsu
+  * @returns Promise zakończenia operacji
+  */
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,fields=new FormData(form);setPending(true);setError('');try{
   if(action==='settings'||action==='defer'){await mutate('/operations/'+action,{password:fields.get('password'),expectedVersion:data?.settings.version,settings:{enabled:fields.has('enabled'),time:fields.get('time'),windowMinutes:Number(fields.get('windowMinutes')),keepCount:Number(fields.get('keepCount'))}});}
   else{await mutate('/operations/jobs',{type:action,archiveId:selection?.id,password:fields.get('password'),confirmation:action==='restore'?fields.get('confirmation'):'POTWIERDZ'});}

@@ -8,8 +8,18 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConfigurationHealth {
     private final JdbcTemplate jdbc;
+    /**
+     * Przygotowuję obiekt ConfigurationHealth z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     */
     public ConfigurationHealth(JdbcTemplate jdbc){this.jdbc=jdbc;}
     public record Warning(String code,long departmentId,String department,String permission,String message){}
+    /**
+     * Obsługuję dane działu w zakresie wykonywanej operacji.
+     * Zapytania obejmują tabele: org.departments, org.department_permission_pool, iam.permission_catalog, iam.modules oraz powiązane dane.
+     * @param department dział objęty operacją ({@code long})
+     * @return kolekcja wyników dotyczących ostrzeżeń konfiguracji
+     */
     public List<Warning> department(long department){return jdbc.query("""
         SELECT d.id,d.name,pc.permission_code,pc.label FROM org.departments d
         JOIN org.department_permission_pool pool ON pool.department_id=d.id AND pool.is_enabled=1

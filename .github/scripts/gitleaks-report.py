@@ -7,6 +7,13 @@ import re
 
 
 def main():
+    """Wczytuję wynik skanera i tworzę raport bez sekretów oraz danych autorów; niepełny skan kończę błędem.
+
+    Nie przyjmuję argumentów.
+
+    Returns:
+        brak wartości; wynik przekazuję przez wykonane operacje i komunikaty konsoli.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)

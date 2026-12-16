@@ -14,7 +14,18 @@ import org.springframework.web.server.ResponseStatusException;
 public class AccountSessionFilter extends OncePerRequestFilter {
     private final CurrentAccess access;
     private static final Set<String> CHANGE_ALLOWED = Set.of("/api/v1/auth/me", "/api/v1/auth/csrf", "/api/v1/auth/logout", "/api/v1/account/password");
+    /**
+     * Przygotowuję obiekt AccountSessionFilter z przekazanych danych i zależności.
+     * @param access serwis ustalający tożsamość i aktualne uprawnienia ({@code CurrentAccess})
+     */
     public AccountSessionFilter(CurrentAccess access) { this.access = access; }
+    /**
+     * Sprawdzam żądanie HTTP w filtrze i przekazuję je dalej albo zapisuję odpowiedź odrzucającą.
+     * @param request bieżące żądanie HTTP ({@code HttpServletRequest})
+     * @param response odpowiedź HTTP ({@code HttpServletResponse})
+     * @param chain łańcuch filtrów HTTP ({@code FilterChain})
+     * Nie zwracam wartości.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         var auth = SecurityContextHolder.getContext().getAuthentication();

@@ -4,6 +4,15 @@ param([string]$Container = 'sqlserver')
 $ErrorActionPreference = 'Stop'
 $envPath = Join-Path $PSScriptRoot '../../.env'
 if (Test-Path -LiteralPath $envPath) { throw '.env already exists; leaving accounts and local configuration unchanged.' }
+<#
+.SYNOPSIS
+Generuję losowe hasło dla inicjalizowanego konta lokalnego.
+.DESCRIPTION
+Korzystam z 32 losowych bajtów kryptograficznych, koduję je w Base64 i dodaję znaki wymagane przez politykę hasła SQL.
+Nie przyjmuję argumentów. Samo wywołanie nie zapisuje hasła do pliku ani bazy.
+.OUTPUTS
+System.String. Nowe hasło do wykorzystania przez skrypt inicjalizacji.
+#>
 function New-LocalSecret {
     [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + '!aA1'
 }

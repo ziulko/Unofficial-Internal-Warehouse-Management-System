@@ -1,7 +1,18 @@
 // All fixtures and fault injection are confined to uiwms_schema_test / localhost:18080.
 import assert from 'node:assert/strict';import {randomBytes} from 'node:crypto';import {Client,sql} from './http-client.mjs';
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());
+/**
+ * Przesuwam datę YYYY-MM-DD o podaną liczbę dni, używając południa UTC.
+ * @param date data używana przez operację
+ * @param n liczba używana do obliczenia lub formatowania
+ * @returns data YYYY-MM-DD po przesunięciu
+ */
 function addDays(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`DROP TRIGGER IF EXISTS hr.__bulk_failure;BEGIN TRANSACTION;
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__bulk_contract_%';
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__bulk_%';
@@ -12,9 +23,30 @@ function cleanup(){sql(`DROP TRIGGER IF EXISTS hr.__bulk_failure;BEGIN TRANSACTI
  DELETE org.position_permissions WHERE position_id IN(SELECT id FROM org.positions WHERE name LIKE '__bulk_%');DELETE org.positions WHERE name LIKE '__bulk_%';COMMIT;`);}
 try{
  cleanup();const c=new Client();assert.equal((await c.login()).status,204);const options=(await c.request('/employees/options')).data;const [a,b]=[options.departments.find(d=>d.name==='Księgowość'),options.departments.find(d=>d.name==='Magazyn')];
+ /**
+  * Tworzę stanowisko testowe z prawami zamówień w wybranym dziale.
+  * @param name nazwa elementu
+  * @param dept identyfikator lub dane działu
+  * @returns Promise ze znalezionym w odpowiedzi wpisem nowego stanowiska
+  */
  async function job(name,dept=a.id){const r=await c.post('/departments/'+dept+'/positions',{name:'__bulk_'+name,active:true,allowedPermissions:['orders.create','orders.read']});assert.equal(r.status,200);return r.data.positions.find(p=>p.name==='__bulk_'+name);}
+ /**
+  * Odczytuję wpływ zmiany stanowiska i zapisuję jego aktywność oraz przyjmowanie nowych przypisań.
+  * @param p dane przetwarzanego wpisu
+  * @param active informacja o aktywności
+  * @param accepts dopuszczalne typy plików
+  * @returns Promise ze zaktualizowanym wpisem stanowiska
+  */
  async function status(p,active,accepts=active){const impact=(await c.request('/departments/'+p.departmentId+'/positions/'+p.id+'/impact')).data;const r=await c.post('/departments/'+p.departmentId+'/positions/'+p.id,{name:p.name,active,acceptsNewAssignments:accepts,allowedPermissions:p.allowedPermissions,expectedVersion:impact.version,impactToken:impact.token});assert.equal(r.status,200,JSON.stringify(r.data));return r.data.positions.find(j=>j.id===p.id);}
  let source=await job('source'),target=await job('target');let retired=await job('retired'),inactive=await job('inactive'),foreign=await job('foreign',b.id),scheduledTarget=await job('scheduled');
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param name nazwa elementu
+  * @param position dane stanowiska
+  * @param hired data zatrudnienia
+  * @param account dane konta użytkownika
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(name,position=source.id,hired='2026-10-01',account=null){const r=await c.post('/employees',{firstName:'Test',lastName:name,email:'bulk_'+name.toLowerCase()+'@test.invalid',hiredOn:hired,departmentId:a.id,positionId:position,contractTypeId:options.contractTypes[0].id,contractNumber:'__bulk_contract_'+name,validFrom:hired,rateAmount:'42',rateCurrency:'PLN',rateBasis:'HOUR',amountBasis:'GROSS',account});assert.equal(r.status,201,JSON.stringify(r.data));return r.data;}
  const people=[];for(const ch of 'abcdefghijklm')people.push(await employee('Batch'+ch));const sameDay=await employee('SameDay',source.id,day),outsider=await employee('Outsider',target.id),leaver=await employee('Leaver'),future=await employee('Future',source.id,addDays(day,10));
  const staff=await employee('Staff',target.id,'2026-10-01',{username:'__bulk_staff',role:'EMPLOYEE'});const worker=new Client();const pwd=randomBytes(24).toString('base64url');assert.equal((await worker.login('__bulk_staff',staff.createdAccount.oneTimePassword)).status,204);assert.equal((await worker.post('/account/password',{currentPassword:staff.createdAccount.oneTimePassword,newPassword:pwd})).status,204);assert.equal((await worker.login('__bulk_staff',pwd)).status,204);
@@ -25,12 +57,39 @@ try{
  source=await status(source,false);retired=await status(retired,true,false);inactive=await status(inactive,false);
  const base='/employees/bulk-position-transfers';assert.equal((await new Client().request(base+'/options')).status,401);assert.equal((await worker.request(base+'/options')).status,403);
  const opts=await c.request(base+'/options');assert.equal(opts.status,200);assert.equal(opts.data.sources.find(s=>s.id===source.id).employees,14);assert.ok(!opts.data.targets.some(p=>p.id===retired.id||p.id===inactive.id));
+ /**
+  * Odczytuję kandydatów do operacji scenariusza testowego.
+  * Nie przyjmuję argumentów.
+  * @returns przygotowana wartość rows
+  */
  async function candidates(){const rows=[];for(let page=0;;page++){const r=await c.request(base+'/candidates?sourcePositionId='+source.id+'&page='+page);assert.equal(r.status,200,JSON.stringify(r.data));rows.push(...r.data.items);if(rows.length>=r.data.total)break;}return rows;}
  let rows=await candidates();assert.equal(rows.length,14);assert.ok(rows.filter(e=>e.employeeId!==people[12].employee.id).every(e=>e.eligible));assert.equal(rows.find(e=>e.employeeId===people[12].employee.id).eligible,false);assert.ok(!rows.some(e=>[leaver.employee.id,future.employee.id].includes(e.employeeId)));assert.ok(!Object.keys(rows[0]).some(k=>/rate|salary|contract/i.test(k)));
  assert.equal((await c.request(base+'/candidates?sourcePositionId='+source.id+'&q='+encodeURIComponent('Batcha bulk_batcha@test.invalid'))).data.total,1);assert.equal((await c.request(base+'/candidates?sourcePositionId='+source.id+'&q=%25')).data.total,0);
+ /**
+  * Przygotowuję unikalne oznaczenie dokumentu testowego.
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  const ref=id=>{const e=rows.find(e=>e.employeeId===id);assert.ok(e);return {employeeId:e.employeeId,assignmentId:e.assignmentId,expectedVersion:e.version};};
+ /**
+  * Składam żądanie przeniesienia wskazanych pracowników ze stanowiska źródłowego na docelowe.
+  * @param ids identyfikatory wybranych elementów
+  * @param date data używana przez operację
+  * @returns obiekt sourcePositionId, targetPositionId, effectiveFrom i employees z wersjami przypisań
+  */
  const body=(ids,date=day)=>({sourcePositionId:source.id,targetPositionId:target.id,effectiveFrom:date,employees:ids.map(ref)});
- const preview=b=>c.post(base+'/preview',b);const commit=async b=>{const p=await preview(b);assert.equal(p.status,200,JSON.stringify(p.data));return c.post(base,{...b,previewToken:p.data.token});};
+ /**
+  * Wysyłam dane przeniesienia do endpointu podglądu.
+  * @param b drugi porównywany obiekt
+  * @returns Promise z odpowiedzią podglądu, w tym tokenem potrzebnym do zatwierdzenia
+  */
+ const preview=b=>c.post(base+'/preview',b);
+ /**
+  * Wymagam poprawnego podglądu i zapisuję przeniesienie z otrzymanym previewToken.
+  * @param b drugi porównywany obiekt
+  * @returns Promise z odpowiedzią endpointu przeniesienia
+  */
+ const commit=async b=>{const p=await preview(b);assert.equal(p.status,200,JSON.stringify(p.data));return c.post(base,{...b,previewToken:p.data.token});};
  let first=body([people[0].employee.id,people[1].employee.id]);assert.equal((await worker.post(base+'/preview',first)).status,403);assert.equal((await worker.post(base,first)).status,403);
  assert.equal((await preview(body([people[12].employee.id]))).status,409,'Ambiguous duplicate assignment requires individual correction');
  sql(`INSERT iam.user_roles(user_id,role_id) SELECT ${staff.createdAccount.userId},id FROM iam.roles WHERE code='ADMIN';INSERT iam.user_permission_overrides(user_id,permission_code,effect,reason,assigned_by) SELECT ${staff.createdAccount.userId},'hr.manage','DENY',N'Read-only test',id FROM iam.users WHERE username='admin';`);
@@ -38,6 +97,11 @@ try{
  assert.equal((await c.post(base,first)).status,409,'Explicit review is mandatory');assert.equal((await preview({...first,employees:[]})).status,400);assert.equal((await preview({...first,employees:[first.employees[0],first.employees[0]]})).status,400);assert.equal((await preview({...first,employees:Array(101).fill(first.employees[0])})).status,400);
  for(const targetPositionId of [retired.id,inactive.id,foreign.id])assert.equal((await preview({...first,targetPositionId})).status,400);
  assert.equal((await preview({...first,effectiveFrom:'2020-01-01'})).status,400);
+ /**
+  * Odczytuję umowy i stawki pracowników testu, aby porównać je po przeniesieniu.
+  * Nie przyjmuję argumentów.
+  * @returns tekst JSON uporządkowany według identyfikatorów umowy i stawki
+  */
  const payroll=()=>sql(`SELECT c.id,c.contract_number,c.valid_from,c.valid_to,c.weekly_hours,r.amount,r.valid_from AS rate_from,r.valid_to AS rate_to FROM hr.employment_contracts c JOIN hr.compensation_rates r ON r.contract_id=c.id WHERE c.contract_number LIKE '__bulk_contract_%' ORDER BY c.id,r.id FOR JSON PATH`);const payBefore=payroll();
  const result=await commit(first);assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.transferred,2);
  for(const p of people.slice(0,2)){const assignments=(await c.request('/employees/'+p.employee.id)).data.assignments;assert.equal(assignments[0].positionId,target.id);assert.equal(assignments[0].validFrom,day);assert.equal(assignments[1].positionId,source.id);assert.equal(assignments[1].validTo,addDays(day,-1));const h=(await c.request('/employees/'+p.employee.id+'/changes')).data.filter(h=>h.action==='position.bulk-transfer');assert.ok(h.length>=2);assert.ok(h.every(h=>h.eventId.toLowerCase()===result.data.batchId.toLowerCase()&&h.effectiveOn===day&&h.actor));}

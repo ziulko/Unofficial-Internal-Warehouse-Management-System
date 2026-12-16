@@ -4,6 +4,11 @@ import {getDocument,GlobalWorkerOptions,type PDFDocumentProxy,type RenderTask} f
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 GlobalWorkerOptions.workerSrc=workerUrl;
 
+/**
+ * Buduję widok podglądu PDF i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola src.
+ * @returns elementy React składające się na opisany widok
+ */
 export function PdfPreview({src}:{src:string}){
  const host=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),render=useRef<RenderTask|null>(null);
  const [document,setDocument]=useState<PDFDocumentProxy|null>(null),[page,setPage]=useState(1),[zoom,setZoom]=useState(1),[width,setWidth]=useState(600),[error,setError]=useState(''),[loading,setLoading]=useState(true),[painting,setPainting]=useState(false);

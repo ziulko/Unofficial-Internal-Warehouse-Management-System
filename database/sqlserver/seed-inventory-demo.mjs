@@ -15,10 +15,31 @@ const dir=new URL('../../.local/',import.meta.url);mkdirSync(dir,{recursive:true
 const statePath=new URL('inventory-demo-state.json',dir);
 const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{database,base,products:{},receipts:{},createdAt:new Date().toISOString()};
 assert.equal(state.database,database);assert.equal(state.base,base);
+/**
+ * Zapisuję stan przykładowego magazynu do pliku tymczasowego i zastępuję nim docelowy plik stanu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function save(){const temp=new URL('inventory-demo-state.tmp',dir);writeFileSync(temp,JSON.stringify(state,null,2));renameSync(temp,statePath);}
+/**
+ * Wykonuję SQL przez sqlcmd w kontenerze testowym, przekazując treść na standardowe wejście.
+ * @param statement polecenie SQL
+ * @returns tekst standardowego wyjścia bez zewnętrznych białych znaków; błąd procesu przerywa scenariusz
+ */
 function sql(statement){return execFileSync('docker',['exec','-i','sqlserver','sh','-c',`export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b -h -1 -W -d ${database}`],{input:'SET NOCOUNT ON; SET XACT_ABORT ON; SET QUOTED_IDENTIFIER ON; '+statement,encoding:'utf8'}).trim();}
 const admin=new Client();assert.equal((await admin.login()).status,204,'Administrator login failed');
+/**
+ * Pobieram dane przez klienta administratora i wymagam odpowiedzi HTTP 200.
+ * @param path ścieżka pliku lub adres zasobu
+ * @returns Promise z polem data odpowiedzi API
+ */
 async function get(path){const r=await admin.request(path);assert.equal(r.status,200,JSON.stringify(r.data));return r.data;}
+/**
+ * Wysyłam dane przez klienta administratora i wymagam odpowiedzi HTTP 200.
+ * @param path ścieżka pliku lub adres zasobu
+ * @param body treść żądania
+ * @returns Promise z polem data odpowiedzi API
+ */
 async function post(path,body){const r=await admin.post(path,body);assert.equal(r.status,200,JSON.stringify(r.data));return r.data;}
 try{
  const me=await get('/auth/me'),ctx=await get('/inventory/context'),cfg=await get('/governance'),oc=await get('/orders/context');
@@ -28,9 +49,38 @@ try{
  const rule=cfg.rules.find(r=>r.departmentId===dept.id&&r.active&&cfg.ruleApprovers.some(a=>a.ruleId===r.id&&testAccountIds.has(a.userId))&&cfg.categories.some(c=>c.id===r.categoryId&&c.code.startsWith('TEST_')));
  assert.ok(rule,'Existing TEST purchasing rule with designated demo accountants required');
  const approver=cfg.ruleApprovers.find(a=>a.ruleId===rule.id&&testAccountIds.has(a.userId)&&a.userId!==me.id);assert.ok(approver);
+ /**
+  * Wyszukuję definicję atrybutu produktu po kodzie w wczytanym katalogu.
+  * @param code kod elementu lub wynik operacji
+  * @returns identyfikator znalezionej definicji atrybutu
+  */
  const attr=code=>{const a=ctx.definitions.find(d=>d.code===code);assert.ok(a,code);return a.id;};
+ /**
+  * Wyszukuję jednostkę miary po kodzie w wczytanym katalogu.
+  * @param code kod elementu lub wynik operacji
+  * @returns identyfikator znalezionej jednostki
+  */
  const unit=code=>{const u=ctx.units.find(u=>u.code===code);assert.ok(u,code);return u.id;};
- const text=(code,value)=>({attributeId:attr(code),textValue:value}),num=(code,value)=>({attributeId:attr(code),numberValue:String(value)}),yes=code=>({attributeId:attr(code),booleanValue:true});
+ /**
+  * Buduję tekstowy atrybut produktu z identyfikatorem definicji znalezionej po kodzie.
+  * @param code kod elementu lub wynik operacji
+  * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+  * @returns obiekt attributeId i textValue
+  */
+ const text=(code,value)=>({attributeId:attr(code),textValue:value}),
+ /**
+  * Buduję liczbowy atrybut produktu, zapisując liczbę jako tekst w żądaniu.
+  * @param code kod elementu lub wynik operacji
+  * @param value wartość wejściowa do sprawdzenia lub przekształcenia
+  * @returns obiekt attributeId i numberValue
+  */
+ num=(code,value)=>({attributeId:attr(code),numberValue:String(value)}),
+ /**
+  * Buduję atrybut logiczny o wartości true dla definicji znalezionej po kodzie.
+  * @param code kod elementu lub wynik operacji
+  * @returns obiekt attributeId i booleanValue równe true
+  */
+ yes=code=>({attributeId:attr(code),booleanValue:true});
  const categories={};
  for(const code of ['GK','SCREWS','CEMENT','TOOLS']){
   const source=ctx.categories.find(c=>c.code===code);assert.ok(source);

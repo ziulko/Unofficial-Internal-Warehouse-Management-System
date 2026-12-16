@@ -1,5 +1,10 @@
 // Isolated database and backend only. No production stock is changed.
 import assert from'node:assert/strict';import{randomUUID,randomBytes}from'node:crypto';import{Client,sql}from'./http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__inv[_]%';DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
  DECLARE @p TABLE(id bigint);INSERT @p SELECT id FROM inventory.products WHERE sku LIKE '__inv[_]%';DECLARE @o TABLE(id bigint);INSERT @o SELECT id FROM purchasing.orders WHERE requested_by IN(SELECT id FROM @u) OR id IN(SELECT order_id FROM purchasing.order_lines WHERE product_id IN(SELECT id FROM @p));
@@ -19,18 +24,48 @@ function cleanup(){sql(`BEGIN TRANSACTION;
 try{
  cleanup();const root=new Client();assert.equal((await root.login()).status,204);const opts=(await root.request('/employees/options')).data;const dept=opts.departments.find(d=>d.name==='Magazyn').id,accounting=opts.departments.find(d=>d.name==='Księgowość').id;
  const allowed=['warehouse.read','warehouse.stock.receive','warehouse.stock.issue','orders.create','orders.read'];const job=(await root.post('/departments/'+dept+'/positions',{name:'__inv_operator',active:true,allowedPermissions:allowed})).data.positions.find(p=>p.name==='__inv_operator');
+ /**
+  * Przygotowuję osobę do operacji scenariusza testowego.
+  * @param name nazwa elementu
+  * @param departmentId identyfikator działu
+  * @param positionId identyfikator stanowiska
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  async function person(name,departmentId,positionId=null){const p=await root.post('/employees',{firstName:'Test',lastName:name,departmentId,positionId,hiredOn:'2026-10-01',contractTypeId:opts.contractTypes[0].id,contractNumber:'__inv_'+name,validFrom:'2026-10-01',account:{username:'__inv_'+name,role:'EMPLOYEE'}});assert.equal(p.status,201);const c=new Client(),pwd=randomBytes(20).toString('base64url')+'!aA1';assert.equal((await c.login('__inv_'+name,p.data.createdAccount.oneTimePassword)).status,204);assert.equal((await c.post('/account/password',{currentPassword:p.data.createdAccount.oneTimePassword,newPassword:pwd})).status,204);assert.equal((await c.login('__inv_'+name,pwd)).status,204);return{c,employee:p.data.employee.id,user:p.data.createdAccount.userId};}
  const operator=await person('Magazyn',dept,job.id),approver=await person('Ksiegowa',accounting),foreign=await person('Obcy',accounting);
  const ctx=(await root.request('/inventory/context')).data;assert.ok(ctx.canManage);const loc=ctx.locations.find(l=>l.canReceive).id,pcs=ctx.units.find(u=>u.code==='PCS').id,kg=ctx.units.find(u=>u.code==='KG').id,bag=ctx.units.find(u=>u.code==='BAG').id;
  assert.equal((await new Client().request('/inventory/context')).status,401);assert.equal((await foreign.c.request('/inventory/stock?locationId='+loc)).status,403);assert.equal((await operator.c.request('/inventory/context')).data.canManage,false);
  assert.equal((await root.post('/governance/categories',{code:'INV_BUILD',name:'TEST zakupy magazynowe'})).status,200);let gov=(await root.request('/governance')).data;const purchase=gov.categories.find(c=>c.code==='INV_BUILD').id;assert.equal((await root.post('/governance/rules',{departmentId:dept,categoryId:purchase,maxAmount:'100000',active:true,approverIds:[approver.user]})).status,200);
+ /**
+  * Wyszukuję definicję atrybutu produktu po kodzie w wczytanym katalogu.
+  * @param code kod elementu lub wynik operacji
+  * @returns identyfikator znalezionej definicji atrybutu
+  */
  const attr=code=>ctx.definitions.find(d=>d.code===code).id;
  for(const [code,name,attrs]of[['INV_MATERIAL','Materiały TEST',['CEMENT_CLASS','COLOR']],['INV_TOOLS','Narzędzia TEST',['POWER_SOURCE','MODEL','BATTERY_INCLUDED','BATTERY_COUNT','CHARGER_INCLUDED','OWN_PACKAGING','PACKAGING_TYPE','ACCESSORIES']]])assert.equal((await root.post('/inventory/categories',{code,name,purchasingCategoryId:purchase,attributeIds:attrs.map(attr)})).status,200);
  const updated=(await root.request('/inventory/context')).data;const matCat=updated.categories.find(c=>c.code==='INV_MATERIAL').id,toolCat=updated.categories.find(c=>c.code==='INV_TOOLS').id;
  const cementBody={sku:'__inv_cement',name:'Cement 32,5 R',family:'Cement TEST',brand:'Marka TEST',categoryId:matCat,baseUnitId:kg,kind:'MATERIAL',description:'Dane fikcyjne',active:true,attributes:[{attributeId:attr('CEMENT_CLASS'),textValue:'32,5 R'}],conversions:[{unitId:bag,baseQuantity:'25'}]};let r=await root.post('/inventory/products',cementBody);assert.equal(r.status,200,JSON.stringify(r.data));let cement=r.data;assert.equal((await root.post('/inventory/products',cementBody)).status,409);assert.equal((await operator.c.post('/inventory/products',{...cementBody,sku:'__inv_forbidden'})).status,403);
  assert.ok((await operator.c.request('/inventory/products?q='+encodeURIComponent('cement 32,5 __inv_cement'))).data.items.some(p=>p.id===cement.id));
+ /**
+  * Tworzę lub odczytuję zamówienie wykorzystywane przez operację.
+  * @param productId identyfikator produktu
+  * @param unitId identyfikator jednostki
+  * @param quantity ilość produktu lub elementu zestawu
+  * @param price cena produktu
+  * @returns obiekt ze stanem i danymi przygotowanymi przez funkcję
+  */
  async function order(productId,unitId,quantity,price='10'){const r=await operator.c.post('/orders',{departmentId:dept,warehouseId:ctx.locations.find(l=>l.id===loc).warehouseId,categoryId:purchase,lines:[{description:'Opis z klienta nie może podmienić SKU',productId,unitId,quantity,unitPrice:price}]});assert.equal(r.status,200,JSON.stringify(r.data));const id=r.data.id;return{id,...(await operator.c.request('/orders/'+id)).data};}
+ /**
+  * Pobieram zamówienia operatora i wybieram wskazany rekord.
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @returns Promise z zamówieniem o podanym id albo undefined, jeśli go nie ma na liście
+  */
  async function state(id){return (await operator.c.request('/orders')).data.find(o=>o.id===id);}
+ /**
+  * Zapisuję decyzję zatwierdzającą wskazany zasób.
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @returns Promise zakończenia operacji
+  */
  async function approve(id){const current=(await approver.c.request('/orders')).data.find(o=>o.id===id);assert.equal((await approver.c.post('/orders/'+id+'/decision',{expectedVersion:current.version,decision:'APPROVE',comment:'TEST'})).status,200);}
  const o=await order(cement.id,bag,'4');assert.ok(o.lines[0].description.includes('__inv_cement'));assert.equal(JSON.parse(o.lines[0].productSnapshot).baseQuantityPerUnit,25);
  let request={requestId:randomUUID(),productId:cement.id,locationId:loc,orderLineId:o.lines[0].id,expectedOrderVersion:(await state(o.id)).version,quantity:'2',reference:'__inv_partial',assets:[]};assert.equal((await root.post('/inventory/receipts',request)).status,400,'Unapproved order must not enter stock');await approve(o.id);request.expectedOrderVersion=(await state(o.id)).version;
@@ -62,8 +97,18 @@ try{
  // A single atomic document can contain multiple materials and concrete tools.
  const screwsResult=await root.post('/inventory/products',{...cementBody,sku:'__inv_batch_screws',name:'Wkręty do wydania zbiorowego',family:'Wkręty TEST',baseUnitId:pcs,attributes:[],conversions:[]});assert.equal(screwsResult.status,200);const screws=screwsResult.data;
  assert.equal((await root.post('/inventory/receipts',{requestId:randomUUID(),productId:screws.id,locationId:loc,quantity:'100',reference:'__inv_batch_initial',assets:[]})).status,200);
+ /**
+  * Odczytuję stan produktu w wybranej lokalizacji magazynowej.
+  * @param id identyfikator zasobu objętego operacją scenariusza testowego
+  * @returns Promise z polem quantity wskazanego produktu
+  */
  const balance=async id=>(await operator.c.request('/inventory/stock?locationId='+loc)).data.find(p=>p.id===id).quantity;
  const beforeBatch=await balance(cement.id),beforeDocs=(await operator.c.request('/inventory/issue-documents?locationId='+loc)).data.length;
+ /**
+  * Pobieram aktualny wykaz egzemplarzy narzędzi dla lokalizacji.
+  * Nie przyjmuję argumentów.
+  * @returns Promise z odpowiedzią klienta testowego ze statusem i listą egzemplarzy
+  */
  const freshTools=()=>operator.c.request('/inventory/assets?locationId='+loc);let batchTools=(await freshTools()).data.filter(t=>t.sku==='__inv_drill');
  const batch={requestId:randomUUID(),locationId:loc,employeeId:operator.employee,reference:'__inv_mixed_document',materials:[{productId:cement.id,quantity:'5'},{productId:screws.id,quantity:'10'}],assets:[{assetId:batchTools[0].id,expectedVersion:batchTools[0].version}]};
  assert.equal((await foreign.c.post('/inventory/issue-documents',batch)).status,403);
@@ -199,6 +244,12 @@ try{
  assert.equal((await operator.c.post('/inventory/assets/'+device.id+'/issue',{requestId:randomUUID(),expectedVersion:device.version,employeeId:operator.employee,reference:'__inv_blocked'})).status,400);
  kd=(await operator.c.request(kitPath)).data;const replacement={requestId:randomUUID(),expectedVersion:kd.asset.version,itemId:battery.id,action:'REPLACE',goodQuantity:battery.expectedQuantity,serialNumber:'__inv_NEW_BATTERY',note:'TEST wymieniono na nową baterię'};assert.equal((await operator.c.post(kitPath,{...replacement,expectedVersion:inspect.expectedVersion})).status,409);assert.equal((await foreign.c.post(kitPath,replacement)).status,403);assert.equal((await operator.c.post(kitPath,replacement)).status,200);assert.equal((await operator.c.post(kitPath,replacement)).status,200);assert.equal((await operator.c.post(kitPath,{...replacement,note:'inne'})).status,409);kd=(await operator.c.request(kitPath)).data;assert.equal(kd.asset.status,'AVAILABLE');assert.equal(kd.items.find(i=>i.id===battery.id).serialNumber,'__inv_NEW_BATTERY');assert.ok(kd.events.some(e=>e.action==='REPLACE'&&JSON.parse(e.beforeJson).goodQuantity===0&&JSON.parse(e.afterJson).serialNumber==='__inv_NEW_BATTERY'));
  // Same SKU in two halls: receipt only settles the explicit destination; unassigned legacy orders are excluded.
+ /**
+  * Tworzę zamówienie testowe dla wskazanej hali i sprawdzam powodzenie zapisu.
+  * @param warehouseId identyfikator hali magazynowej
+  * @param quantity ilość produktu lub elementu zestawu
+  * @returns Promise z identyfikatorem nowego zamówienia
+  */
  async function hallOrder(warehouseId,quantity){const r=await operator.c.post('/orders',{departmentId:dept,warehouseId,categoryId:purchase,lines:[{description:'TEST per hall',productId:fifo.id,unitId:kg,quantity,unitPrice:'1'}]});assert.equal(r.status,200,JSON.stringify(r.data));await approve(r.data.id);return r.data.id;}
  const oa=await hallOrder(hall.data.id,'4'),ob=await hallOrder(hallB.data.id,'6'),legacy=await hallOrder(hall.data.id,'5');sql(`UPDATE purchasing.orders SET destination_warehouse_id=NULL WHERE id=${legacy}`);
  const autoHall=await operator.c.post('/inventory/receipt-documents',{...auto,requestId:randomUUID(),locationId:a.id,lines:[{productId:fifo.id,quantity:'7',assets:[]}]});assert.equal(autoHall.status,200,JSON.stringify(autoHall.data));assert.equal((await state(oa)).status,'RECEIVED');for(const id of [ob,legacy])assert.equal(Number(sql(`SELECT received_quantity FROM purchasing.order_lines WHERE order_id=${id}`)),0);

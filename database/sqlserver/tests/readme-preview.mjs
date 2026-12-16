@@ -4,13 +4,31 @@ assert.equal(process.argv[2],'prepare');
 const admin=new Client(),worker=new Client();
 for(const[c,name]of[[admin,'admin'],[worker,'worker']])assert.equal((await c.login('__ui_preview_'+name,'PreviewOnly!Warehouse2026')).status,204);
 const am=(await admin.request('/auth/me')).data,wm=(await worker.request('/auth/me')).data;
-const ctx=(await admin.request('/inventory/context')).data,loc=ctx.locations.find(l=>l.canReceive).id,pcs=ctx.units.find(u=>u.code==='PCS').id,attr=code=>ctx.definitions.find(d=>d.code===code).id,category=code=>ctx.categories.find(c=>c.code===code).id;
+const ctx=(await admin.request('/inventory/context')).data,loc=ctx.locations.find(l=>l.canReceive).id,pcs=ctx.units.find(u=>u.code==='PCS').id,
+/**
+ * Wyszukuję definicję atrybutu produktu po kodzie w wczytanym katalogu.
+ * @param code kod elementu lub wynik operacji
+ * @returns identyfikator znalezionej definicji atrybutu
+ */
+attr=code=>ctx.definitions.find(d=>d.code===code).id,
+/**
+ * Wyszukuję kategorię produktu po kodzie w wczytanym katalogu.
+ * @param code kod elementu lub wynik operacji
+ * @returns identyfikator znalezionej kategorii
+ */
+category=code=>ctx.categories.find(c=>c.code===code).id;
 for(const [sku,name,qty,color]of[['green','Płyta GK zielona 12,5 mm','80','Zielona'],['red','Płyta GK czerwona 12,5 mm','60','Czerwona'],['white','Płyta GK biała 12,5 mm','120','Biała'],['screw','Wkręty do drewna 3,5 x 45 mm','2400',null]]){
  const attributes=color?[{attributeId:attr('COLOR'),textValue:color},{attributeId:attr('THICKNESS_MM'),numberValue:'12.5'},{attributeId:attr('WIDTH_MM'),numberValue:'1200'},{attributeId:attr('LENGTH_MM'),numberValue:'2600'}]:[{attributeId:attr('PURPOSE'),textValue:'Drewno / płyty GK'},{attributeId:attr('COLOR'),textValue:'Czarny'},{attributeId:attr('COATING'),textValue:'Fosfatowany'},{attributeId:attr('DIAMETER_MM'),numberValue:'3.5'},{attributeId:attr('LENGTH_MM'),numberValue:'45'}];
  const r=await admin.post('/inventory/products',{sku:'__ui_inv_'+sku,name,family:color?'Płyty gipsowo-kartonowe':'Wkręty',brand:'Marka demonstracyjna',categoryId:category(color?'GK':'SCREWS'),baseUnitId:pcs,kind:'MATERIAL',description:'Dane demonstracyjne do README.',active:true,attributes,conversions:[]});assert.equal(r.status,200,JSON.stringify(r.data));
  const received=await admin.post('/inventory/receipts',{requestId:randomUUID(),productId:r.data.id,locationId:loc,quantity:qty,reference:'Dostawa demonstracyjna',assets:[]});assert.equal(received.status,200,JSON.stringify(received.data));
 }
 const dm=(await admin.post('/chat/direct',{userId:wm.id})).data.id;
+/**
+ * Wysyłam wiadomość do demonstracyjnej rozmowy prywatnej i sprawdzam powodzenie żądania.
+ * @param c przetwarzany wpis lub klient
+ * @param body treść żądania
+ * @returns Promise z danymi zapisanej wiadomości
+ */
 async function send(c,body){const f=new FormData();f.append('payload',new Blob([JSON.stringify({body,clientId:randomUUID()})],{type:'application/json'}));const token=(await c.request('/auth/csrf')).data;const r=await c.request('/chat/channels/'+dm+'/messages',{method:'POST',headers:{[token.headerName]:token.token},body:f});assert.equal(r.status,200);return r.data;}
 await send(worker,'Cześć! Przyjechała dostawa płyt GK. Potwierdziłem ilości i odłożyłem materiały w strefie ogólnej.');
 const saved=await send(admin,'Dziękuję za informację. Na jutrzejszej odprawie ustalimy kolejność wydań na budowę.');assert.equal((await admin.post('/chat/messages/'+saved.id+'/bookmark',{saved:true})).status,200);

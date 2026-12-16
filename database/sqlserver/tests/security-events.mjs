@@ -3,12 +3,39 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {Client,sql,config,baseUrl,sqlContainer,backendContainer} from './http-client.mjs';
+/**
+ * Odkładam dalszy krok testu o wskazaną liczbę milisekund.
+ * @param ms czas oczekiwania w milisekundach
+ * @returns Promise<void> rozwiązywany po upływie ms
+ */
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const marker='PRIVATE_CANARY_'+randomBytes(12).toString('hex');
+/**
+ * Ponawiam odczyt do spełnienia warunku albo przekroczenia limitu prób.
+ * @param check funkcja sprawdzająca oczekiwany stan przy kolejnym odpytywaniu
+ * @param label etykieta elementu
+ * @returns Promise zakończenia operacji
+ */
 async function until(check,label){for(let n=0;n<100;n++){if(await check())return;await pause(100);}assert.fail(label);}
+/**
+ * Odczytuję zdarzenie bezpieczeństwa skorelowane z identyfikatorem żądania.
+ * @param requestId identyfikator żądania używany przy kontroli ponowień
+ * @returns obiekt zdarzenia odczytany z JSON albo null, jeśli nie ma rekordu
+ */
 function row(requestId){assert.match(requestId,/^[a-f0-9-]{36}$/i);const text=sql(`SELECT event_type AS eventType,reason,http_status AS status,actor_user_id AS actorUserId,target_user_id AS targetUserId,route_template AS route,peer_ip AS peerIp FROM audit.security_events WHERE request_id='${requestId}' FOR JSON PATH,WITHOUT_ARRAY_WRAPPER`,{unlimited:true});return text?JSON.parse(text):null;}
+/**
+ * Przygotowuję zdarzenie lub obsługuję wskazanie wydarzenia.
+ * @param response odpowiedź HTTP
+ * @param type typ elementu
+ * @returns przygotowana wartość entry
+ */
 async function event(response,type){assert.ok(response.requestId);await until(()=>row(response.requestId),'Expected persisted event '+type);const entry=row(response.requestId);assert.equal(entry.eventType,type,JSON.stringify(entry));return entry;}
 const users=[];
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){
  sql(`IF OBJECT_ID('audit.tr_security_test_failure','TR') IS NOT NULL DROP TRIGGER audit.tr_security_test_failure;IF OBJECT_ID('hr.tr_security_business_failure','TR') IS NOT NULL DROP TRIGGER hr.tr_security_business_failure;`);
  if(!users.length)return;

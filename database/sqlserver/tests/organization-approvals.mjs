@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';import {randomBytes} from 'node:crypto';import {Client,sql} from './http-client.mjs';
+/**
+ * Sprzątam zasoby należące do wykonywanej operacji lub testu.
+ * Nie przyjmuję argumentów.
+ * @returns brak wartości; aktualizuję stan lub uruchamiam wskazaną operację
+ */
 function cleanup(){sql(`BEGIN TRANSACTION;
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM hr.employment_contracts WHERE contract_number LIKE '__policy_contract_%';DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__policy_%';DECLARE @g TABLE(id bigint);INSERT @g SELECT id FROM org.work_groups WHERE name LIKE '__policy_%';
  DELETE org.department_supervision WHERE board_user_id IN(SELECT id FROM @u);DELETE org.work_group_members WHERE group_id IN(SELECT id FROM @g);DELETE org.work_groups WHERE id IN(SELECT id FROM @g);
@@ -14,12 +19,34 @@ const owner=new Client();let originalOwnerSeat=false;
 try{
  cleanup();assert.equal((await owner.login()).status,204);
  const opts=(await owner.request('/employees/options')).data,dept=opts.departments.find(d=>d.name==='Magazyn').id;
+ /**
+  * Tworzę pracownika scenariusza z przekazanymi danymi i sprawdzam powodzenie żądania.
+  * @param name nazwa elementu
+  * @param role rola objęta zmianą lub sprawdzeniem
+  * @returns Promise z danymi utworzonego pracownika oraz ewentualnie utworzonego konta
+  */
  async function employee(name,role){const r=await owner.post('/employees',{firstName:'Test',lastName:name,hiredOn:'2026-10-01',departmentId:dept,contractTypeId:opts.contractTypes[0].id,contractNumber:'__policy_contract_'+name,validFrom:'2026-10-01',account:{username:'__policy_'+name,role}});assert.equal(r.status,201,JSON.stringify(r.data));return r.data;}
+ /**
+  * Wysyłam dane logowania i obsługuję otrzymany stan sesji.
+  * @param p dane przetwarzanego wpisu
+  * @returns przygotowana wartość c
+  */
  async function login(p){const c=new Client(),pwd=randomBytes(24).toString('base64url'),initial=p.createdAccount.oneTimePassword;assert.equal((await c.login(p.createdAccount.username,initial)).status,204);assert.equal((await c.post('/account/password',{currentPassword:initial,newPassword:pwd})).status,204);assert.equal((await c.login(p.createdAccount.username,pwd)).status,204);return c;}
  const bp=await employee('Board','EMPLOYEE'),ap=await employee('Admin','ADMIN'),rp=await employee('Limited','ADMIN');
  const board=await login(bp),admin=await login(ap),limited=await login(rp);
  sql(`INSERT iam.user_permission_overrides(user_id,permission_code,effect,reason,assigned_by) SELECT ${rp.createdAccount.userId},'credentials.reset','DENY',N'Test',id FROM iam.users WHERE username='admin';`);
+ /**
+  * Odczytuję aktualną rewizję organizacji jako właściciel.
+  * Nie przyjmuję argumentów.
+  * @returns Promise z polem revision odpowiedzi /organization
+  */
  const rev=async()=> (await owner.request('/organization')).data.revision;
+ /**
+  * Wysyłam zmianę członkostwa testowego pracownika w zarządzie z aktualną rewizją organizacji.
+  * @param c przetwarzany wpis lub klient
+  * @param enabled docelowy stan aktywności
+  * @returns Promise z odpowiedzią endpointu powołań
+  */
  const appoint=async(c,enabled)=>c.post('/organization/appointments',{employeeId:bp.employee.id,kind:'BOARD_MEMBER',enabled,expectedRevision:await rev()});
  assert.equal((await appoint(admin,true)).status,403);
  assert.equal((await appoint(owner,true)).status,200);

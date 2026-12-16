@@ -13,8 +13,22 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController @RequestMapping("/api/v1/inventory/assignments")
 public class BulkAssignmentContacts {
  private final JdbcTemplate jdbc;private final InventoryController inventory;private final AssignmentContactService contacts;
+ /**
+  * Przygotowuję obiekt BulkAssignmentContacts z przekazanych danych i zależności.
+  * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+  * @param inventory serwis operacji magazynowych i kontroli lokalizacji ({@code InventoryController})
+  * @param contacts serwis wysyłania przypomnień o wydanych narzędziach ({@code AssignmentContactService})
+  */
  public BulkAssignmentContacts(JdbcTemplate jdbc,InventoryController inventory,AssignmentContactService contacts){this.jdbc=jdbc;this.inventory=inventory;this.contacts=contacts;}
  public record Input(@Positive long locationId,@NotNull UUID requestId,@Pattern(regexp="NOTIFICATION|MESSAGE") @NotNull String kind,@NotNull @Size(min=1,max=100) List<@NotNull @Positive Long> employeeIds){}
+ /**
+  * Wysyłam dane zbiorowych przypomnień o narzędziach.
+  * Zapytania obejmują tabele: inventory.asset_assignments, inventory.assets, inventory.issue_document_assets, inventory.issue_documents.
+  * Przed operacją sprawdzam wymagany zakres dostępu.
+  * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+  * @param input dane operacji opisane przez typ Input ({@code Input})
+  * @return dane operacji zbiorowych przypomnień o narzędziach przeznaczone do odpowiedzi API
+  */
  @PostMapping("/reminders") public Object send(Authentication auth,@Valid @RequestBody Input input){
   inventory.authorizeLocation(auth,input.locationId(),"warehouse.read");
   var results=new ArrayList<Map<String,Object>>();

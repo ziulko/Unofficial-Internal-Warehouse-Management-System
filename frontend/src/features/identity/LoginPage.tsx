@@ -2,12 +2,28 @@ import {displayText} from '@/lib/displayText';
 import { useEffect, useState, type FormEvent } from 'react';
 import { login, type SessionUser } from './auth';
 
+/**
+ * Buduję widok formularza logowania i wiążę jego dane z obsługą dostępnych akcji.
+ * Dane wejściowe: pola onLogin.
+ * @returns elementy React składające się na opisany widok
+ */
 export function LoginPage({ onLogin }: { onLogin: (user: SessionUser) => void }) {
   const [maintenance,setMaintenance]=useState<{active:boolean;adminAllowed:boolean;endsAt?:string}>({active:false,adminAllowed:false});
-  useEffect(()=>{const poll=()=>fetch('/api/v1/system/maintenance',{cache:'no-store'}).then(r=>r.json()).then(setMaintenance).catch(()=>{});void poll();const id=setInterval(()=>void poll(),5000);return()=>clearInterval(id);},[]);
+  useEffect(()=>{
+  /**
+   * Pobieram stan przerwy technicznej bez cache i aktualizuję komunikat logowania; błędy odpytywania pomijam.
+   * Nie przyjmuję argumentów.
+   * @returns Promise zakończony po aktualizacji stanu lub obsłużeniu błędu pobierania
+   */
+  const poll=()=>fetch('/api/v1/system/maintenance',{cache:'no-store'}).then(r=>r.json()).then(setMaintenance).catch(()=>{});void poll();const id=setInterval(()=>void poll(),5000);return()=>clearInterval(id);},[]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  /**
+   * Obsługuję zatwierdzenie formularza formularza logowania.
+   * @param event zdarzenie aplikacji lub interfejsu
+   * @returns Promise zakończenia operacji
+   */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;

@@ -9,8 +9,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CurrentAccess {
     private final JdbcTemplate jdbc;
+    /**
+     * Przygotowuję obiekt CurrentAccess z przekazanych danych i zależności.
+     * @param jdbc klient SQL używany do odczytu i zapisu danych ({@code JdbcTemplate})
+     */
     public CurrentAccess(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /**
+     * Odczytuję aktywne konto, sprawdzam wersję sesji i składam jego bieżące uprawnienia.
+     * Zapytania obejmują tabele: iam.company_owner, iam.user_roles, iam.roles, iam.users oraz powiązane dane.
+     * @param authentication bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return profil aktywnej sesji z aktualnymi uprawnieniami
+     */
     public SessionUser user(Authentication authentication) {
         var rows = jdbc.query("""
             SELECT u.id, u.username, u.display_name, u.employee_id, c.must_change_password, c.security_version,
@@ -40,16 +50,33 @@ public class CurrentAccess {
             privileged && permitted(identity.id(),"backups.read"),privileged && permitted(identity.id(),"maintenance.access"));
     }
 
+    /**
+     * Sprawdzam w bazie, czy konto ma wskazane uprawnienie.
+     * @param userId identyfikator konta użytkownika ({@code long})
+     * @param permission kod sprawdzanego uprawnienia ({@code String})
+     * @return true, jeśli iam.has_permission potwierdzi globalne uprawnienie konta
+     */
     private boolean permitted(long userId, String permission) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT iam.has_permission(?, ?, NULL)", Boolean.class, userId, permission));
     }
 
+    /**
+     * Wymagam prawa odczytu albo edycji pracowników i zwracam bieżący profil sesji.
+     * @param authentication bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @param write true wymaga prawa edycji pracowników, false wymaga prawa odczytu ({@code boolean})
+     * @return profil sesji ze sprawdzonym zakresem dostępu
+     */
     public SessionUser require(Authentication authentication, boolean write) {
         var user = user(authentication);
         if (write ? !user.canManageEmployees() : !user.canViewEmployees())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return user;
     }
+    /**
+     * Wymagam prawa do tworzenia pracowników i zwracam bieżący profil sesji.
+     * @param auth bieżące uwierzytelnienie wykonawcy ({@code Authentication})
+     * @return profil sesji ze sprawdzonym zakresem dostępu
+     */
     public SessionUser requireCreation(Authentication auth){var user=user(auth);if(!user.canCreateEmployees())throw new ResponseStatusException(HttpStatus.FORBIDDEN);return user;}
     private record Identity(long id, String username, String displayName, boolean owner, boolean admin, Long employeeId, boolean mustChangePassword, long securityVersion) {}
     public record SessionUser(long id, String username, String displayName, String role,
