@@ -26,6 +26,10 @@ W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani dan
 
 ## Jak izoluję test bazy
 
+W integration_operations.py zapisuję ustawienia z wyłączonym harmonogramem przed uruchomieniem agenta laboratorium. Dzięki temu test uruchomiony między 00:00 a 01:00 w Europe/Warsaw nie rozpoczyna dodatkowej nocnej kopii, która mogłaby zablokować logowanie albo ręczne zlecenie. Przerwę techniczną, kopię, odtworzenie i powrót z konsoli uruchamiam w kolejności kontrolowanej przez scenariusz. Działanie harmonogramu zimą i latem sprawdzam w testach jednostkowych.
+
+Przy nieoczekiwanym wyniku logowania wypisuję oczekiwany i otrzymany status HTTP oraz logiczne flagi active i adminAllowed publicznego stanu przerwy. Nie wypisuję hasła, ciasteczek ani treści odpowiedzi. Niedostępny lub niepoprawny stan opisuję jako unknown.
+
 W zadaniu kopii pobieram obraz SQL Server w osobnym kroku z limitem 5 minut. Test integration.py pokazuje etapy tworzenia i odtwarzania kopii oraz sprzątania zasobów. W tym laboratorium ograniczam pojedyncze polecenie do 180 sekund, także przy kopiowaniu plików. Przekroczenie limitu kończy test z nazwą operacji, bez wypisywania jej argumentów i częściowego wyjścia, które mogą zawierać dane dostępowe. Nie zmieniam w ten sposób limitów rzeczywistych kopii operatorskich.
 
 Przy komunikacie The operation was canceled sprawdzam adnotacje i czas wykonania zadania. Odróżniam przekroczenie limitu od anulowania starszego uruchomienia przez cancel-in-progress. Sam komunikat nie wskazuje błędu odtwarzania bazy.

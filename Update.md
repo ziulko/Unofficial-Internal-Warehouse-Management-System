@@ -824,3 +824,13 @@ Data: 2026-12-16
 - Po przeglądzie doprecyzowałem opisy wyników, flag i warunków dostępu. Rozróżniłem przygotowanie planu zwrotu od jego zapisu, oznaczenie wiadomości jako przeczytanej od jej pobrania oraz zlecenie agentowi od wykonania operacji.
 
 Weryfikacja: sprawdziłem kompletność komentarzy przy nazwanych deklaracjach. Porównałem tokeny Javy i PowerShell oraz strukturę wykonywanego kodu TypeScript, JavaScript i Pythona ze stanem przed edycją. Zbudowałem backend z testami JUnit oraz frontend z kontrolą TypeScript w Dockerze. Wykonałem 30 testów kopii zapasowych i 3 testy raportu Gitleaks; jeden test uprawnień POSIX został pominięty na Windows. Po przeglądzie komentarzy ponowiłem porównanie kodu oraz skan Gitleaks obejmujący 303 pliki do publikacji, bez zgłoszeń. W dodanych liniach nie znalazłem adresów e-mail, prywatnych ścieżek użytkownika, kluczy prywatnych ani rozpoznawalnych tokenów.
+
+## Hotfix 52.4 - Logowanie w nocnym teście kopii
+
+Data: 2026-12-17
+
+- Usunąłem zależność laboratorium integration_operations.py od bieżącej godziny. Przed startem jego agenta zapisuję ustawienia z wyłączonym harmonogramem, aby automatyczna nocna kopia nie konkurowała z operacjami scenariusza i nie blokowała logowania. Domyślnego harmonogramu aplikacji nie zmieniam.
+- Przy nieoczekiwanym statusie logowania pokazuję status oczekiwany i otrzymany oraz flagi publicznego stanu przerwy. Pomijam hasło, ciasteczka i treść odpowiedzi.
+- Dodałem testy regresji dla nocnego okna zimą i latem, obsługi ręcznego zlecenia przy wyłączonym harmonogramie oraz ochrony danych w diagnostyce logowania.
+
+Weryfikacja: wykonałem 34 testy Python na Linuxie jako użytkownik UID 1001. Na Windows wykonałem ten sam zestaw z pominięciem jednego testu uprawnień POSIX. Pełne izolowane laboratorium uprawnień, blokady logowania, kopii, odtwarzania i powrotu z konsoli zakończyło się powodzeniem.
