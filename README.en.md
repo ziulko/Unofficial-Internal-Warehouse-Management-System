@@ -249,7 +249,7 @@ I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I bu
 
 ## How I keep private files separate
 
-I scan Git history with Gitleaks in the separate [Secret scanning workflow](.github/workflows/secrets.yml). I publish the result in the Actions summary and a report that omits secret values. I describe the scope and local command in the [Gitleaks guide](docs/security/gitleaks.md), written in Polish. I plan CodeQL, Trivy, OWASP ZAP and Dependency-Check in R16-R19 of the [roadmap](docs/roadmap.md).
+I scan Git history with Gitleaks in the separate [Secret scanning workflow](.github/workflows/secrets.yml). I publish the result in the Actions summary and a report that omits secret values. I describe the scope and local command in the [Gitleaks guide](docs/security/gitleaks.md), written in Polish. I configure Java, JavaScript/TypeScript and Python SAST in the [CodeQL workflow](.github/workflows/codeql.yml), with results published to GitHub Code scanning. I describe the scope and initial setup in the [CodeQL guide](docs/security/codeql.md), written in Polish. I keep the first scan and findings review in R16; I plan Trivy, OWASP ZAP and Dependency-Check in R17-R19 of the [roadmap](docs/roadmap.md).
 
 I include only the reviewed .env.example template with placeholder values. I keep real passwords and configuration locally. My [.gitignore](.gitignore) excludes environment files, .local data, raw artifacts, database backups, exports, user uploads, private keys and certificates.
 

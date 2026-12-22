@@ -1,0 +1,91 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '45 5 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL / ${{ matrix.language }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 25
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Initialize CodeQL
+        id: init
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: .github/codeql/config.yml
+          tools: linked
+
+      - name: Compile Java under CodeQL tracing
+        if: matrix.language == 'java-kotlin'
+        working-directory: backend
+        run: mvn --batch-mode --no-transfer-progress -DskipTests clean package
+
+      - name: Analyze and publish code scanning results
+        id: analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:${{ matrix.language }}
+          wait-for-processing: true
+
+      - name: Record analysis scope
+        if: always()
+        env:
+          LANGUAGE: ${{ matrix.language }}
+          BUILD_MODE: ${{ matrix.build-mode }}
+          SOURCE_SHA: ${{ github.sha }}
+          CODEQL_VERSION: ${{ steps.init.outputs.codeql-version }}
+          ANALYSIS_OUTCOME: ${{ steps.analyze.outcome }}
+        run: |
+          {
+            printf '### CodeQL / %s\n\n' "$LANGUAGE"
+            printf -- '- Commit: %s\n' "$SOURCE_SHA"
+            printf -- '- CLI: %s\n' "${CODEQL_VERSION:-unavailable}"
+            printf -- '- Build mode: %s\n' "$BUILD_MODE"
+            printf -- '- Query suite: security-extended\n'
+            printf -- '- Analysis step: %s\n' "$ANALYSIS_OUTCOME"
+            printf '\nReview findings in Security / Code scanning. A successful job does not mean there are no alerts.\n'
+          } >> "$GITHUB_STEP_SUMMARY"

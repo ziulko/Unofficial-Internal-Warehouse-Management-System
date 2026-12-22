@@ -4,7 +4,7 @@
 
 W [Secret scanning](../.github/workflows/secrets.yml) uruchamiam Gitleaks 8.30.1 na pełnej pobranej historii Git. Skan działa przy pushu do main, dla PR-ów, ręcznie i raz w tygodniu. Weryfikuję sumę kontrolną pobieranego skanera. Zgłoszenie lub błąd narzędzia kończy zadanie niepowodzeniem.
 
-W podsumowaniu Actions pokazuję wersję, commit, zakres i liczbę zgłoszeń. Do artefaktu trafia raport bez wartości sekretów, fragmentów dopasowanego kodu i danych autorów. Przechowuję go przez 7 dni. Przed skanem uruchamiam testy ochrony raportu i obsługi błędów. Szczegóły oraz polecenie lokalne opisuję w [instrukcji Gitleaks](security/gitleaks.md). CodeQL, Trivy, ZAP i Dependency-Check planuję w R16-R19 [roadmapy](roadmap.md).
+W podsumowaniu Actions pokazuję wersję, commit, zakres i liczbę zgłoszeń. Do artefaktu trafia raport bez wartości sekretów, fragmentów dopasowanego kodu i danych autorów. Przechowuję go przez 7 dni. Przed skanem uruchamiam testy ochrony raportu i obsługi błędów. Szczegóły oraz polecenie lokalne opisuję w [instrukcji Gitleaks](security/gitleaks.md). Konfigurację analizy Java, JavaScript/TypeScript i Python utrzymuję w [workflow CodeQL](../.github/workflows/codeql.yml), a zakres, publikację wyników i pierwszy skan opisuję w [instrukcji SAST](security/codeql.md). W roadmapie pozostawiam weryfikację R16 oraz planowane Trivy R17, ZAP R18 i Dependency-Check R19.
 
 ## Jak uruchamiam CI
 

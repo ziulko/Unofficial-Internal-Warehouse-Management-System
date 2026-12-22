@@ -33,4 +33,4 @@ Sprawdzam zawartość commitów osiągalnych z pobranych referencji Git. Nie ska
 
 Gitleaks wykrywa wzorce sekretów. Nie zastępuje przeglądu uprawnień, audytu aplikacji ani kontroli prywatnych adresów e-mail w historii i PR-ach. Wynik bez zgłoszeń dotyczy konkretnego zakresu i zestawu reguł.
 
-Pozostałe analizy planuję w [roadmapie](../roadmap.md): CodeQL w R16, Trivy w R17, OWASP ZAP w R18 i Dependency-Check w R19.
+Analizę statyczną konfiguruję w [CodeQL](codeql.md), a pierwszy skan i przegląd wyników pozostawiam w R16 [roadmapy](../roadmap.md). Kolejno planuję Trivy w R17, OWASP ZAP w R18 i Dependency-Check w R19.
