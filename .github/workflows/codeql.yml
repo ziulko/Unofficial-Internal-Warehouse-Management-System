@@ -50,6 +50,10 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - name: Test Java build retry handling
+        if: matrix.language == 'java-kotlin'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_codeql_java_build.py' -v
+
       - name: Initialize CodeQL
         id: init
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
@@ -62,7 +66,7 @@ jobs:
       - name: Compile Java under CodeQL tracing
         if: matrix.language == 'java-kotlin'
         working-directory: backend
-        run: mvn --batch-mode --no-transfer-progress -DskipTests clean package
+        run: bash ../.github/scripts/build-codeql-java.sh
 
       - name: Analyze and publish code scanning results
         id: analyze
