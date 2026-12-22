@@ -1,0 +1,13 @@
+name: UIWMS security analysis
+
+queries:
+  - uses: security-extended
+
+# These filters apply to interpreted languages. Java scope follows the Maven build.
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/target/**'
+  - '**/dist/**'
+  - '**/coverage/**'
+  - '.local/**'
+  - 'backups/**'

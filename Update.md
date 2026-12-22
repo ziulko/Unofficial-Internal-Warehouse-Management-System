@@ -834,3 +834,24 @@ Data: 2026-12-17
 - Dodałem testy regresji dla nocnego okna zimą i latem, obsługi ręcznego zlecenia przy wyłączonym harmonogramie oraz ochrony danych w diagnostyce logowania.
 
 Weryfikacja: wykonałem 34 testy Python na Linuxie jako użytkownik UID 1001. Na Windows wykonałem ten sam zestaw z pominięciem jednego testu uprawnień POSIX. Pełne izolowane laboratorium uprawnień, blokady logowania, kopii, odtwarzania i powrotu z konsoli zakończyło się powodzeniem.
+
+## Update 57 - Analiza statyczna CodeQL
+
+Data: 2026-12-22
+
+- Dodałem osobny workflow CodeQL dla Java, JavaScript/TypeScript i Python z zestawem security-extended. Analizuję push i PR do main, ręczne uruchomienia oraz cotygodniowy harmonogram.
+- Backend Java 25 kompiluję po inicjalizacji skanera; źródła TypeScript, JavaScript i Python analizuję bez uruchamiania aplikacji i bazy. Przypiąłem akcje checkout, setup-java, init i analyze do konkretnych commitów. Dla CodeQL wybieram powiązany pakiet narzędzi przez tools: linked.
+- Publikację wyników kieruję do GitHub Code scanning. W podsumowaniu zapisuję commit, wersję CLI, język, zestaw zapytań i wynik analizy. Nie traktuję poprawnego wykonania skanera jako braku zgłoszeń.
+- Uzupełniłem oba README oraz instrukcje CI i bezpieczeństwa. R16 oznaczyłem jako Do weryfikacji: pozostawiam pierwszy skan na GitHub i przegląd zgłoszeń jako warunki ukończenia.
+
+Weryfikacja: sprawdziłem workflow przez actionlint z ShellCheck oraz zweryfikowałem publiczne referencje przypiętych akcji. Pełnej analizy i publikacji wyników CodeQL nie uruchamiałem lokalnie; wymagają wykonania workflow i dostępności code scanning dla repozytorium.
+
+## Hotfix 57.1 - Kompilacja CodeQL przy limitach Maven Central
+
+Data: 2026-12-22
+
+- Zastąpiłem clean package przez compile w analizie CodeQL. Korzystam ze świeżego checkoutu i cache zależności, więc nie potrzebuję pobierania wtyczki clean ani tworzenia paczki aplikacji. Zachowałem build-mode manual i kompilację źródeł produkcyjnych Java pod nadzorem skanera; pełne pakowanie i testy pozostają w Build and test.
+- Dodałem do trzech prób kompilacji dla błędów ERROR z HTTP 429, z oczekiwaniem 20 i 40 sekund. Pozostałe błędy oraz utrzymujący się limit kończą zadanie niepowodzeniem. Tymczasowego logu nie zapisuję jako artefaktu.
+- Sprawdzam obsługę ponowień przed inicjalizacją CodeQL. Ustawiłem zakończenia LF skryptów Bash i uzupełniłem instrukcję diagnozowania błędów SARIF. Sam nagłówek takiego błędu nie wskazuje jego przyczyny.
+
+Weryfikacja: sprawdziłem sześć scenariuszy kontrolowanego Mavena na Linuxie, workflow przez actionlint i skrypt przez ShellCheck. Rzeczywista kompilacja 71 plików źródłowych przez Java 25 poprawionym skryptem zakończyła się powodzeniem w osobnym obrazie testowym. Publikacja SARIF wymaga ponownego wykonania workflow na GitHub; dostarczony log nie zawiera szczegółów jej błędu.

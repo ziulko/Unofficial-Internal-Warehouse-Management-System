@@ -1,6 +1,6 @@
 # Plan rozwoju
 
-Ostatnia aktualizacja: 2026-12-14.
+Ostatnia aktualizacja: 2026-12-22.
 
 W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem. Wdrożone funkcje opisuję w [polskim README](../README.md), [angielskim README](../README.en.md) i [historii zmian](../Update.md).
 
@@ -16,6 +16,7 @@ W tej roadmapie utrzymuję wyłącznie prace, których jeszcze nie ukończyłem.
 | Status | Co deklaruję |
 | --- | --- |
 | Zaplanowane | Przyjąłem cel, ale nie rozpocząłem implementacji tego rozszerzenia. |
+| Do weryfikacji | Przygotowałem konfigurację; czekam na wykonanie i ocenę wyników. |
 | Do zaprojektowania | Najpierw doprecyzuję model danych, uprawnienia i przebieg procesu. |
 | Odłożone | Zachowuję kierunek rozwoju, ale nie włączam go do najbliższego etapu. |
 
@@ -39,7 +40,7 @@ Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej
 | R13 | Dodam ewidencję czasu pracy | P3 | Odłożone | Wykorzystam pracowników, okresy zatrudnienia, umowy i uprawnienia do danych. |
 | R14 | Rozwinę metadane faktur i OCR | P3 | Odłożone | Oprę się na archiwum PDF i powiązaniach z zakupami; koszty projektowe powiążę z R08. |
 | R15 | Rozwinę odbiór logów i reguły detekcji bezpieczeństwa | P2 | Do zaprojektowania | Wykorzystam istniejącą telemetrię; bezpieczny transport powiążę z R02. |
-| R16 | Dodam analizę kodu przez CodeQL | P1 | Zaplanowane | Wykorzystam GitHub Actions oraz budowanie backendu Java i frontendu TypeScript. |
+| R16 | Zweryfikuję pierwszy skan CodeQL i przejrzę zgłoszenia | P1 | Do weryfikacji | Przygotowałem workflow Java, JavaScript/TypeScript i Python; sprawdzę wyniki w GitHub Code scanning. |
 | R17 | Dodam skanowanie obrazów przez Trivy | P1 | Zaplanowane | Wykorzystam obrazy backendu, frontendu i agenta kopii. |
 | R18 | Dodam testy działającej aplikacji przez OWASP ZAP | P1 | Do zaprojektowania | Wykorzystam izolowane środowisko SQL, Nginx i konta testowe o różnych uprawnieniach. |
 | R19 | Dodam analizę zależności przez OWASP Dependency-Check | P2 | Zaplanowane | Wykorzystam Maven, cache danych podatności i prywatną konfigurację klucza NVD. |
@@ -54,7 +55,7 @@ Zależności od istniejących modułów traktuję jako wykorzystanie ich obecnej
 
 Nie przypisuję terminów bez oszacowania zakresu i zależności. R04 i R05 mogę projektować niezależnie; nie uzależniam przesunięć od wdrożenia inwentaryzacji.
 
-Analizę CodeQL R16 i obrazów Trivy R17 przygotuję równolegle z rozwojem aplikacji. Następnie dodam testy ZAP R18 i raport zależności R19. Skanowanie sekretów przez Gitleaks mam już skonfigurowane w CI; opisuję je w [instrukcji skanowania](security/gitleaks.md).
+Konfigurację CodeQL przygotowałem i opisałem w [instrukcji SAST](security/codeql.md); w R16 pozostawiam pierwszy skan i przegląd zgłoszeń. Analizę obrazów Trivy R17 przygotuję równolegle z rozwojem aplikacji. Następnie dodam testy ZAP R18 i raport zależności R19. Skanowanie sekretów przez Gitleaks mam już skonfigurowane w CI; opisuję je w [instrukcji skanowania](security/gitleaks.md).
 
 ## Zakres i warunki ukończenia
 
@@ -170,12 +171,12 @@ Analizę CodeQL R16 i obrazów Trivy R17 przygotuję równolegle z rozwojem apli
 - **Zakres:** Podłączę trwały kolektor lub SIEM, uzgodnię alerty, monitoring utraty zdarzeń, limity prób logowania i czytelny widok analityczny. Integracje z EDR, SOAR i urządzeniami sieciowymi zaprojektuję osobno.
 - **Warunki ukończenia:** Potwierdzę odbiór zdarzeń po restartach i awarii odbiorcy, uprawnienia, retencję i brak sekretów. Reguły sprawdzę na scenariuszach alarmowych i zwykłych błędach użytkownika. Zmierzę opóźnienie i utratę zdarzeń oraz udokumentuję analizę, reakcję i zamknięcie sprawy w laboratorium. Nie uznam samej konfiguracji konektora za zakończenie testów.
 
-### R16. Analiza kodu przez CodeQL
+### R16. Weryfikacja analizy CodeQL
 
 - **Priorytet:** P1.
-- **Status:** Zaplanowane.
-- **Zależności:** Wykorzystam GitHub Actions, kompilację Java 25 i źródła JavaScript/TypeScript. Sprawdzę obsługę używanej wersji TypeScript i dostępność code scanning dla repozytorium.
-- **Zakres:** Dodam SAST backendu i frontendu, analizę PR-ów oraz cykliczny skan domyślnej gałęzi.
+- **Status:** Do weryfikacji.
+- **Zależności:** Przygotowałem workflow GitHub Actions dla Java 25, JavaScript/TypeScript i Python. Sprawdzę dostępność code scanning w repozytorium i pierwsze wykonanie po publikacji konfiguracji.
+- **Zakres:** Skonfigurowałem SAST z security-extended dla PR-ów do main, push do main, ręcznego wywołania i harmonogramu. Pozostawiam uruchomienie skanu, sprawdzenie pełnego zakresu i przegląd zgłoszeń.
 - **Warunki ukończenia:** Uruchomię analizę obu języków i udostępnię wyniki w GitHub Security. Zapiszę commit, wersję narzędzia i zakres skanu. Przejrzę zgłoszenia, poprawię potwierdzone problemy i sprawdzę je ponownie. Dla wyjątków zapiszę uzasadnienie oraz termin przeglądu. Błąd skanera odróżnię od wyniku bez zgłoszeń.
 
 ### R17. Skanowanie obrazów przez Trivy

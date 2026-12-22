@@ -1,0 +1,2 @@
+# Zachowuję zakończenia LF skryptów Bash również w kopii roboczej na Windows.
+*.sh text eol=lf
