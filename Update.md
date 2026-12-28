@@ -867,3 +867,14 @@ Data: 2026-12-29
 - Zasady pracy i zakres przeglądu opisałem w docs/code-style.md. Uzupełniłem oba README, dokumentację CI i wymagania środowiska.
 
 Weryfikacja: przed uproszczeniami porównałem strukturę wykonywanego kodu po formatowaniu i dodaniu bloków. Po uproszczeniach potwierdziłem, że pozostałe zmiany struktury dotyczą tylko wskazanych i przetestowanych fragmentów. Budowanie backendu z 42 testami JUnit oraz frontendu w Dockerze zakończyło się powodzeniem. Przeszły 3 testy wyszukiwania, 34 testy kopii na Linuxie i 3 testy raportu Gitleaks na Windows. Jeden test uprawnień POSIX pominąłem w zestawie kopii na Windows. Sprawdziłem również TypeScript, Ruff, składnię PowerShell i workflow przez actionlint. Migracje Flyway pozostawiłem bez zmian.
+
+## Hotfix 58.1 - Pełna regresja dostępu, magazynu i kopii
+
+Data: 2026-12-29
+
+- Sprawdziłem aktualne obrazy aplikacji na fikcyjnej bazie SQL Server w osobnych kontenerach. Potwierdziłem logowanie, zmianę haseł, unieważnianie sesji, uprawnienia administratorów i zakresy działowe.
+- Dostosowałem starszy test kont do reguły, według której administrator otrzymuje odmowę przy zmianie praw innego administratora, a operację wykonuje właściciel. W testach zamówień i magazynu dodałem jawne zatwierdzenie praw stanowiska przez API oraz sprzątanie powiązanych powiadomień.
+- Potwierdziłem przyjęcia, wydania, zwroty, kontrolę zestawów, rozliczanie dostaw FIFO, minimalne stany, izolację hal i działów oraz zabezpieczenia równoczesnych operacji. Sprawdziłem też reguły zamówień, wskazane księgowe i równoczesne decyzje.
+- Wykonałem pełny cykl tworzenia, walidacji i odtwarzania kopii. Porównałem dane SQL, zawartość załączników i sumy dokumentów. Sprawdziłem przerwę techniczną, odtwarzanie przez panel i awaryjny powrót z konsoli.
+
+Weryfikacja: wszystkie wskazane scenariusze HTTP i SQL oraz oba izolowane laboratoria kopii zakończyły się powodzeniem. Kod wykonawczy aplikacji pozostawiłem bez zmian; poprawiłem dane i oczekiwania testów. Gitleaks sprawdził 320 plików przeznaczonych do publikacji bez zgłoszeń. Potwierdziłem pomijanie prywatnej konfiguracji, logów i danych lokalnych przez Git oraz brak prywatnych adresów, ścieżek, kluczy i rozpoznawalnych tokenów w dodanych liniach. Tymczasowe zasoby kontenerów i dane dostępowe tego laboratorium usunąłem.

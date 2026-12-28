@@ -10,6 +10,9 @@ import { Client, sql } from './http-client.mjs';
 function cleanup() {
   sql(`BEGIN TRANSACTION;
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__inv[_]%';DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
+ DECLARE @n TABLE(id bigint);INSERT @n SELECT id FROM workspace.notifications WHERE created_by IN(SELECT id FROM @u) OR target_assignment_id IN(SELECT id FROM hr.employee_departments WHERE employee_id IN(SELECT id FROM @e)) OR id IN(SELECT notification_id FROM workspace.notification_recipients WHERE user_id IN(SELECT id FROM @u));
+ DELETE workspace.notification_recipients WHERE notification_id IN(SELECT id FROM @n);DELETE workspace.notifications WHERE id IN(SELECT id FROM @n);
+ UPDATE hr.employee_departments SET access_approved_by=NULL WHERE access_approved_by IN(SELECT id FROM @u);
  DECLARE @p TABLE(id bigint);INSERT @p SELECT id FROM inventory.products WHERE sku LIKE '__inv[_]%';DECLARE @o TABLE(id bigint);INSERT @o SELECT id FROM purchasing.orders WHERE requested_by IN(SELECT id FROM @u) OR id IN(SELECT order_id FROM purchasing.order_lines WHERE product_id IN(SELECT id FROM @p));
  DECLARE @i TABLE(id bigint);INSERT @i SELECT id FROM inventory.issue_documents WHERE performed_by IN(SELECT id FROM @u);DELETE inventory.material_returns WHERE document_id IN(SELECT id FROM @i);DELETE inventory.issue_document_materials WHERE document_id IN(SELECT id FROM @i);DELETE inventory.issue_document_assets WHERE document_id IN(SELECT id FROM @i);DELETE inventory.issue_documents WHERE id IN(SELECT id FROM @i);
  DELETE billing.invoice_documents WHERE title LIKE '__inv[_]%';
@@ -66,6 +69,20 @@ try {
       account: { username: '__inv_' + name, role: 'EMPLOYEE' },
     });
     assert.equal(p.status, 201);
+    if (positionId !== null) {
+      const detail = await root.request('/departments/' + departmentId);
+      assert.equal(detail.status, 200);
+      const member = detail.data.members.find((m) => m.employeeId === p.data.employee.id);
+      assert.equal(member.accessApproved, false);
+      const decision = await root.post(
+        `/departments/${departmentId}/members/${member.assignmentId}/access`,
+        {
+          approved: true,
+          expectedVersion: member.accessVersion,
+        },
+      );
+      assert.equal(decision.status, 200, JSON.stringify(decision.data));
+    }
     const c = new Client(),
       pwd = randomBytes(20).toString('base64url') + '!aA1';
     assert.equal(

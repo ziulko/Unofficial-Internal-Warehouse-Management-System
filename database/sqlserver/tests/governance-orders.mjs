@@ -12,6 +12,9 @@ function cleanup() {
  DECLARE @u TABLE(id bigint);INSERT @u SELECT id FROM iam.users WHERE username LIKE '__gov_%';
  DECLARE @e TABLE(id bigint);INSERT @e SELECT employee_id FROM iam.users WHERE id IN(SELECT id FROM @u);
  DECLARE @o TABLE(id bigint);INSERT @o SELECT id FROM purchasing.orders WHERE requested_by IN(SELECT id FROM @u);
+ DECLARE @n TABLE(id bigint);INSERT @n SELECT id FROM workspace.notifications WHERE created_by IN(SELECT id FROM @u) OR target_assignment_id IN(SELECT id FROM hr.employee_departments WHERE employee_id IN(SELECT id FROM @e)) OR id IN(SELECT notification_id FROM workspace.notification_recipients WHERE user_id IN(SELECT id FROM @u));
+ DELETE workspace.notification_recipients WHERE notification_id IN(SELECT id FROM @n);DELETE workspace.notifications WHERE id IN(SELECT id FROM @n);
+ UPDATE hr.employee_departments SET access_approved_by=NULL WHERE access_approved_by IN(SELECT id FROM @u);
  DELETE purchasing.order_decisions WHERE order_id IN(SELECT id FROM @o);DELETE purchasing.order_lines WHERE order_id IN(SELECT id FROM @o);DELETE purchasing.orders WHERE id IN(SELECT id FROM @o);
  DELETE purchasing.rule_approvers WHERE rule_id IN(SELECT id FROM purchasing.order_rules WHERE category_id IN(SELECT id FROM purchasing.categories WHERE code LIKE 'GOV[_]%'));
  DELETE purchasing.order_rules WHERE category_id IN(SELECT id FROM purchasing.categories WHERE code LIKE 'GOV[_]%');DELETE purchasing.categories WHERE code LIKE 'GOV[_]%';
@@ -56,6 +59,20 @@ try {
       account: { username: '__gov_' + suffix, role },
     });
     assert.equal(r.status, 201, JSON.stringify(r.data));
+    if (positionId !== null) {
+      const detail = await admin.request('/departments/' + dept);
+      assert.equal(detail.status, 200);
+      const member = detail.data.members.find((m) => m.employeeId === r.data.employee.id);
+      assert.equal(member.accessApproved, false);
+      const decision = await admin.post(
+        `/departments/${dept}/members/${member.assignmentId}/access`,
+        {
+          approved: true,
+          expectedVersion: member.accessVersion,
+        },
+      );
+      assert.equal(decision.status, 200, JSON.stringify(decision.data));
+    }
     return r.data;
   }
   /**
@@ -217,6 +234,18 @@ try {
     expectedVersion: wp.employee.version,
   });
   assert.equal(assigned.status, 200);
+  const department = await head.request('/departments/' + warehouseId);
+  assert.equal(department.status, 200);
+  const pending = department.data.members.find((m) => m.employeeId === wp.employee.id);
+  assert.equal(pending.accessApproved, false);
+  const approved = await head.post(
+    `/departments/${warehouseId}/members/${pending.assignmentId}/access`,
+    {
+      approved: true,
+      expectedVersion: pending.accessVersion,
+    },
+  );
+  assert.equal(approved.status, 200, JSON.stringify(approved.data));
   for (const [code, name] of [
     ['GOV_BUILD', 'Test budowlane'],
     ['GOV_OFFICE', 'Test biurowe'],

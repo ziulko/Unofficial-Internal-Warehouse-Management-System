@@ -144,6 +144,16 @@ try {
     (
       await adminA.post(`/employees/${b.employee.id}/account/access`, {
         role: 'ADMIN',
+        deniedPermissions: [],
+      })
+    ).status,
+    403,
+    'Only the owner may change another administrator account',
+  );
+  assert.equal(
+    (
+      await owner.post(`/employees/${b.employee.id}/account/access`, {
+        role: 'ADMIN',
         deniedPermissions: [
           'compensation.read',
           'compensation.manage',
