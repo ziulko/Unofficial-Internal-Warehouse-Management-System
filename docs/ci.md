@@ -22,7 +22,7 @@ Do laboratorium kopii buduję cel ci-runtime z backend/Dockerfile, używając ka
 
 Nie konfiguruję wdrożenia, publikacji obrazów ani tworzenia release. Nadaję tokenowi workflow wyłącznie contents: read i wyłączam zachowanie danych uwierzytelniających po checkout. Nie korzystam z sekretów repozytorium ani głównej bazy. Przerywam starsze wykonanie tego samego PR lub gałęzi, aby ograniczyć powielanie pracy.
 
-W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani danych użytkowników w artefaktach. W CI nie uruchamiam jeszcze pełnego zestawu scenariuszy HTTP ani testów interfejsu w przeglądarce. Testy jednostkowe frontendu mam jeszcze do przygotowania.
+W Maven i npm korzystam z cache zależności. Nie zapisuję .env, haseł ani danych użytkowników w artefaktach. W CI nie uruchamiam jeszcze pełnego zestawu scenariuszy HTTP ani testów interfejsu w przeglądarce. W npm test sprawdzam wspólne wyszukiwanie frontendu. Testy komponentów React pozostawiam do rozbudowy. W zadaniu Code style / unused Python code sprawdzam formatowanie Java, TypeScript, JavaScript i Python oraz nieużywane importy i przypisania Python. Polecenia lokalne opisuję w [instrukcji pracy z kodem](code-style.md).
 
 ## Jak izoluję test bazy
 

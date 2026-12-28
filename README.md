@@ -245,6 +245,8 @@ Do ilustracji README używam tych samych działających modułów z fikcyjnymi d
 
 Automatyczne sprawdzanie zmian konfiguruję w [GitHub Actions](.github/workflows/ci.yml): buduję backend i frontend oraz sprawdzam migracje i testy SQL na tymczasowym SQL Server. [Dependabot](.github/dependabot.yml) raz w tygodniu proponuje aktualizacje zależności. Zakres, lokalne uruchomienie i ograniczenia opisuję w [instrukcji CI](docs/ci.md).
 
+Opis zasad czytelności, formatowania i sprawdzania nieużywanego kodu utrzymuję w [instrukcji pracy z kodem](docs/code-style.md).
+
 ## Jak oddzielam prywatne pliki
 
 W osobnym workflow [Secret scanning](.github/workflows/secrets.yml) sprawdzam historię przez Gitleaks. Wynik pokazuję w podsumowaniu Actions i raporcie bez wartości sekretów. Zakres kontroli oraz uruchomienie lokalne opisuję w [instrukcji Gitleaks](docs/security/gitleaks.md). W [workflow CodeQL](.github/workflows/codeql.yml) konfiguruję SAST Javy, JavaScript/TypeScript i Pythona z wynikami w GitHub Code scanning. Zakres i pierwsze uruchomienie opisuję w [instrukcji CodeQL](docs/security/codeql.md). W R16 pozostawiam pierwszy skan i przegląd zgłoszeń; Trivy, OWASP ZAP i Dependency-Check planuję w R17-R19 [roadmapy](docs/roadmap.md).

@@ -16,7 +16,9 @@ $null = New-Item -ItemType Directory -Force -Path $statusDirectory
 $user = (& whoami).Trim()
 & icacls $statusDirectory /inheritance:r /grant:r "${user}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Cannot restrict access to backup status directory.' }
-$record = [ordered]@{ started_at_utc = [DateTime]::UtcNow.ToString('o'); status = 'running' }
+$record = [ordered]@{ started_at_utc = [DateTime]::UtcNow.ToString('o');
+    status = 'running'
+}
 $statusPath = Join-Path $statusDirectory 'latest.json'
 $record | ConvertTo-Json | Set-Content -LiteralPath $statusPath -Encoding UTF8
 try {
@@ -32,7 +34,8 @@ try {
     $record.finished_at_utc = [DateTime]::UtcNow.ToString('o')
     $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $statusPath -Encoding UTF8
     $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $statusDirectory 'last-success.json') -Encoding UTF8
-} catch {
+}
+catch {
     $record.status = 'failed'
     $record.finished_at_utc = [DateTime]::UtcNow.ToString('o')
     # Do not log exception text, process environment or private paths from external tools.

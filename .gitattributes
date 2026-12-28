@@ -1,2 +1,10 @@
 # Zachowuję zakończenia LF skryptów Bash również w kopii roboczej na Windows.
 *.sh text eol=lf
+
+# Utrzymuję wspólny format źródeł na Windows i Linux.
+*.java text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf

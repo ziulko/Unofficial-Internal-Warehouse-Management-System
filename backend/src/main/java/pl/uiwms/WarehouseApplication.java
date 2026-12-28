@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class WarehouseApplication {
+
     /**
      * Uruchamiam aplikację Spring Boot z podanymi argumentami.
      * @param args argumenty wywołania ({@code String[]})

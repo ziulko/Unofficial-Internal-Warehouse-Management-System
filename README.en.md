@@ -247,6 +247,8 @@ For the README screenshots, I use the same working modules with fictional data. 
 
 I configure automated checks in [GitHub Actions](.github/workflows/ci.yml): I build the backend and frontend and check migrations and SQL tests on a disposable SQL Server. I configure [Dependabot](.github/dependabot.yml) to propose weekly dependency updates. I describe the scope, local execution and limitations in the [CI guide](docs/ci.md), written in Polish.
 
+I describe formatting, readability and unused-code checks in the [code style guide](docs/code-style.md), written in Polish.
+
 ## How I keep private files separate
 
 I scan Git history with Gitleaks in the separate [Secret scanning workflow](.github/workflows/secrets.yml). I publish the result in the Actions summary and a report that omits secret values. I describe the scope and local command in the [Gitleaks guide](docs/security/gitleaks.md), written in Polish. I configure Java, JavaScript/TypeScript and Python SAST in the [CodeQL workflow](.github/workflows/codeql.yml), with results published to GitHub Code scanning. I describe the scope and initial setup in the [CodeQL guide](docs/security/codeql.md), written in Polish. I keep the first scan and findings review in R16; I plan Trivy, OWASP ZAP and Dependency-Check in R17-R19 of the [roadmap](docs/roadmap.md).

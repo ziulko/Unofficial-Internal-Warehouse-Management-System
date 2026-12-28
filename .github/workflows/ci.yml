@@ -14,6 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  style:
+    name: Code style / unused Python code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/formatting/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install formatting tools
+        run: |
+          npm --prefix tools/formatting ci --ignore-scripts
+          python -m pip install -r tools/formatting/requirements.txt
+      - name: Check Java, TypeScript and JavaScript formatting
+        run: npm --prefix tools/formatting run format:check
+      - name: Check Python formatting and unused code
+        run: |
+          python -m ruff format --check tools/backups .github/scripts
+          python -m ruff check tools/backups .github/scripts
+
   backups:
     name: Backup archive / Python 3.11
     needs: backend
@@ -100,6 +127,8 @@ jobs:
         run: npm ci
       - name: Check TypeScript and build Vite
         run: npm run build
+      - name: Test shared frontend behavior
+        run: npm test
 
   database:
     name: Database / SQL Server 2019

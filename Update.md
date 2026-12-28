@@ -855,3 +855,15 @@ Data: 2026-12-22
 - Sprawdzam obsługę ponowień przed inicjalizacją CodeQL. Ustawiłem zakończenia LF skryptów Bash i uzupełniłem instrukcję diagnozowania błędów SARIF. Sam nagłówek takiego błędu nie wskazuje jego przyczyny.
 
 Weryfikacja: sprawdziłem sześć scenariuszy kontrolowanego Mavena na Linuxie, workflow przez actionlint i skrypt przez ShellCheck. Rzeczywista kompilacja 71 plików źródłowych przez Java 25 poprawionym skryptem zakończyła się powodzeniem w osobnym obrazie testowym. Publikacja SARIF wymaga ponownego wykonania workflow na GitHub; dostarczony log nie zawiera szczegółów jej błędu.
+
+## Update 58 - Czytelność kodu i usunięcie nieużywanych elementów
+
+Data: 2026-12-29
+
+- Objąłem kontrolą 192 istniejące pliki kodu. Uporządkowałem Java, TypeScript, JavaScript, Python i PowerShell, rozdzielając instrukcje i deklaracje na osobne wiersze. Dodałem jawne bloki w 577 miejscach Javy i 360 miejscach kodu webowego, obejmujących warunki i pętle.
+- Usunąłem nieużywany typ AssetInput, import CurrentAccess w OrganizationController i import copy w laboratorium kopii. W TypeScript włączyłem wykrywanie nieużywanych deklaracji i parametrów.
+- Połączyłem dwa identyczne filtry dokumentów magazynowych w matchesSearch. Uprościłem wybór komunikatów SQL w ApiErrors i usunąłem powtarzane odczyty przyczyny oraz budowanie odpowiedzi konfliktu. Zachowałem pierwszeństwo komunikatów i statusy HTTP.
+- Dodałem testy regresji uproszczonej obsługi błędów i wyszukiwania. W osobnym pakiecie narzędzi przypiąłem formatowanie Prettier, Java i Ruff. Dodałem .editorconfig, kontrole stylu i testy frontendu w CI oraz aktualizacje narzędzi w Dependabocie.
+- Zasady pracy i zakres przeglądu opisałem w docs/code-style.md. Uzupełniłem oba README, dokumentację CI i wymagania środowiska.
+
+Weryfikacja: przed uproszczeniami porównałem strukturę wykonywanego kodu po formatowaniu i dodaniu bloków. Po uproszczeniach potwierdziłem, że pozostałe zmiany struktury dotyczą tylko wskazanych i przetestowanych fragmentów. Budowanie backendu z 42 testami JUnit oraz frontendu w Dockerze zakończyło się powodzeniem. Przeszły 3 testy wyszukiwania, 34 testy kopii na Linuxie i 3 testy raportu Gitleaks na Windows. Jeden test uprawnień POSIX pominąłem w zestawie kopii na Windows. Sprawdziłem również TypeScript, Ruff, składnię PowerShell i workflow przez actionlint. Migracje Flyway pozostawiłem bez zmian.

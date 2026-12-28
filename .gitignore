@@ -62,3 +62,6 @@ Thumbs.db
 Desktop.ini
 
 # Curated demonstration screenshots in docs/images remain versioned.
+
+# Python development checks
+.ruff_cache/
