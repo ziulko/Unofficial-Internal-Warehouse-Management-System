@@ -95,3 +95,5 @@ Do odtwarzalnych testów potrzebuję PowerShell 7, Node.js 24 i Dockera z konten
 ## Jak sprawdzam sekrety lokalnie
 
 Do ręcznego skanu historii korzystam z Gitleaks 8.30.1 z [oficjalnego wydania](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1). Sprawdzam sumę kontrolną pliku odpowiedniego dla mojego systemu. Skaner nie jest potrzebny do uruchomienia aplikacji; CI pobiera go samodzielnie. Polecenia i opis raportu podaję w [instrukcji Gitleaks](docs/security/gitleaks.md).
+
+Do formatowania i kontroli nieużywanego kodu korzystam z osobnego pakietu tools/formatting oraz przypiętej wersji Ruff. Polecenia instalacji i kontroli opisuję w [instrukcji pracy z kodem](docs/code-style.md). Narzędzia te są wymagane przy sprawdzaniu stylu w CI; nie są potrzebne do uruchomienia gotowej aplikacji.

@@ -1,0 +1,16 @@
+{
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "prettier-plugin-java": "2.12.0"
+  },
+  "name": "uiwms-formatting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "node format.mjs --write",
+    "format:check": "node format.mjs --check"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

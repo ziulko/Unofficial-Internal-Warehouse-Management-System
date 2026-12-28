@@ -19,9 +19,14 @@ try {
     $created = $true
     $sqlcmd = 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; exec /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b'
     $ready = $false
-    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+    for ($attempt = 0;
+        $attempt -lt 60;
+        $attempt++) {
         & docker exec $Container sh -c "$sqlcmd -l 2 -Q 'SELECT 1'" *> $null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        if ($LASTEXITCODE -eq 0) {
+            $ready = $true;
+            break
+        }
         Start-Sleep -Seconds 2
     }
     if (-not $ready) { throw 'SQL Server did not become ready in time.' }
@@ -32,7 +37,8 @@ try {
     & $runner -Database uiwms_schema_test -Action validate -Container $Container
     & $runner -Database uiwms_schema_test -Action test -Container $Container
     Write-Output 'PASS: fresh migrations, Flyway validation and SQL invariant tests.'
-} finally {
+}
+finally {
     $env:MSSQL_SA_PASSWORD = $previousPassword
     if ($created) {
         & docker rm -fv $Container

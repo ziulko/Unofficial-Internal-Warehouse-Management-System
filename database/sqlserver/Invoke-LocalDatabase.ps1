@@ -36,7 +36,8 @@ try {
         "-url=jdbc:sqlserver://localhost:1433;databaseName=$Database;encrypt=true;trustServerCertificate=true" `
         -user=sa -locations=filesystem:/flyway/sql -connectRetries=10 $Action
     if ($LASTEXITCODE -ne 0) { throw "Flyway $Action failed for $Database." }
-} finally {
+}
+finally {
     $env:FLYWAY_PASSWORD = $previousPassword
     $password = $null
 }
